@@ -68,10 +68,18 @@ confirm() {
 # does for the first minutes after boot.
 apt_get() {
   local waited=0
-  while pgrep -x 'apt|apt-get|dpkg|unattended-upgr' >/dev/null 2>&1 && (( waited < 600 )); do
-    (( waited == 0 )) && echo "    Waiting for another apt run to finish (on a fresh server: the automatic updates)..."
+  local holders
+  # Match the real update run (/usr/bin/unattended-upgrade), not the
+  # always-running unattended-upgrade-shutdown helper, whose process name is
+  # also "unattended-upgr".
+  while holders="$( { pgrep -x -l 'apt|apt-get|dpkg'; pgrep -f -l '/usr/bin/unattended-upgrade( |$)'; true; } 2>/dev/null \
+                     | awk '{print $2"("$1")"}' | sort -u | tr '\n' ' ')" \
+        && [[ -n "$holders" ]] && (( waited < 600 )); do
+    (( waited == 0 )) && echo "    Waiting for another apt run to finish (on a fresh server: the automatic updates)."
+    (( waited % 30 == 0 )) && echo "    ...${waited}s, still running: ${holders}(progress: sudo tail -f /var/log/unattended-upgrades/unattended-upgrades-dpkg.log)"
     sleep 5; waited=$(( waited + 5 ))
   done
+  (( waited >= 600 )) && echo "    Still busy after 10 minutes; handing over to apt, which waits up to 10 more."
   as_root apt-get -o DPkg::Lock::Timeout=600 "$@"
 }
 
