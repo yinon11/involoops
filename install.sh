@@ -63,6 +63,18 @@ confirm() {
   [[ "$a" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
+# apt-get as root, waiting (up to 10 minutes) instead of failing when another
+# apt run holds the lock — on a fresh cloud VM, unattended-upgrades usually
+# does for the first minutes after boot.
+apt_get() {
+  local waited=0
+  while pgrep -x 'apt|apt-get|dpkg|unattended-upgr' >/dev/null 2>&1 && (( waited < 600 )); do
+    (( waited == 0 )) && echo "    Waiting for another apt run to finish (on a fresh server: the automatic updates)..."
+    sleep 5; waited=$(( waited + 5 ))
+  done
+  as_root apt-get -o DPkg::Lock::Timeout=600 "$@"
+}
+
 # Which Docker apt repo matches this OS: "ubuntu" or "debian" (or empty).
 docker_repo_os() {
   [[ -r /etc/os-release ]] || return 0
@@ -89,7 +101,7 @@ add_docker_apt_repo() {
   as_root chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${os} ${codename} stable" \
     | as_root tee /etc/apt/sources.list.d/docker.list >/dev/null
-  as_root apt-get update -qq
+  apt_get update -qq
 }
 
 MISSING_PKGS=()
@@ -115,21 +127,21 @@ if (( ${#MISSING_PKGS[@]} || NEED_DOCKER || NEED_COMPOSE )); then
     || die "missing tools: ${WANT[*]} — install them, or re-run with INSTALL_ASSUME_YES=1 to let this script do it"
 
   export DEBIAN_FRONTEND=noninteractive
-  as_root apt-get update -qq
+  apt_get update -qq
   # curl + ca-certificates are also what the Docker repo setup needs.
-  as_root apt-get install -y -qq ca-certificates curl openssl >/dev/null
+  apt_get install -y -qq ca-certificates curl openssl >/dev/null
 
   if (( NEED_DOCKER || NEED_COMPOSE )); then
     log "Adding Docker's apt repository"
     add_docker_apt_repo
     if (( NEED_DOCKER )); then
       log "Installing Docker Engine + Compose plugin"
-      as_root apt-get install -y -qq docker-ce docker-ce-cli containerd.io \
+      apt_get install -y -qq docker-ce docker-ce-cli containerd.io \
         docker-buildx-plugin docker-compose-plugin >/dev/null
     else
       # Docker is already here (maybe distro docker.io); add only the plugin.
       log "Installing the Docker Compose plugin"
-      as_root apt-get install -y -qq docker-compose-plugin >/dev/null
+      apt_get install -y -qq docker-compose-plugin >/dev/null
     fi
     if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
       as_root systemctl enable --now docker >/dev/null 2>&1 || true
