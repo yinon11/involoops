@@ -21,6 +21,10 @@
 #   INSTALL_APP_URL=http://localhost:3055 INSTALL_ADMIN_EMAIL=a@b.c \
 #   INSTALL_ADMIN_PASSWORD='...' ./install.sh
 #
+# Fresh Ubuntu/Debian server: if Docker, the Compose plugin, curl or openssl
+# is missing, the script offers to install them with apt (Docker from Docker's
+# official repo). Add INSTALL_ASSUME_YES=1 to skip that question.
+#
 # The result listens on 127.0.0.1:3055. For anything beyond localhost, put a
 # TLS reverse proxy in front and re-run with your https URL — this script is
 # a quickstart, not a production hardening guide.
@@ -37,6 +41,132 @@ cd "$ROOT"
 # ---------- Guards -----------------------------------------------------------
 
 [[ -f .env ]] && die ".env already exists — this looks like an installed instance. Remove .env (and 'docker compose down -v' if you mean to start over) before re-running."
+
+# ---------- Preflight: tools -------------------------------------------------
+# On a fresh Ubuntu/Debian server, offer to install what is missing (Docker
+# Engine + Compose plugin from Docker's official apt repository, plus curl and
+# openssl). INSTALL_ASSUME_YES=1 answers yes without asking. Anything else
+# (macOS, Fedora, Arch, ...) gets the list of missing tools and a link.
+
+# Run a command as root: directly when we are root, else through sudo.
+as_root() {
+  if [[ $EUID -eq 0 ]]; then "$@"
+  elif command -v sudo >/dev/null 2>&1; then sudo "$@"
+  else die "need root to run: $* — re-run as root, or install sudo"
+  fi
+}
+
+confirm() {
+  [[ "${INSTALL_ASSUME_YES:-}" == "1" ]] && return 0
+  [[ -t 0 ]] || return 1
+  local a; read -r -p "$1 [y/N] " a
+  [[ "$a" =~ ^[Yy]([Ee][Ss])?$ ]]
+}
+
+# Which Docker apt repo matches this OS: "ubuntu" or "debian" (or empty).
+docker_repo_os() {
+  [[ -r /etc/os-release ]] || return 0
+  # shellcheck disable=SC1091
+  ( . /etc/os-release
+    case " ${ID:-} ${ID_LIKE:-} " in
+      *" ubuntu "*) echo ubuntu ;;
+      *" debian "*) echo debian ;;
+    esac )
+}
+
+docker_repo_codename() {
+  # shellcheck disable=SC1091
+  ( . /etc/os-release; echo "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}" )
+}
+
+# https://docs.docker.com/engine/install/ubuntu/ (and /debian/)
+add_docker_apt_repo() {
+  local os codename arch
+  os="$(docker_repo_os)"; codename="$(docker_repo_codename)"; arch="$(dpkg --print-architecture)"
+  [[ -n "$os" && -n "$codename" ]] || die "could not work out the OS release for Docker's apt repo — install Docker by hand: https://docs.docker.com/engine/install/"
+  as_root install -m 0755 -d /etc/apt/keyrings
+  as_root curl -fsSL "https://download.docker.com/linux/${os}/gpg" -o /etc/apt/keyrings/docker.asc
+  as_root chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${os} ${codename} stable" \
+    | as_root tee /etc/apt/sources.list.d/docker.list >/dev/null
+  as_root apt-get update -qq
+}
+
+MISSING_PKGS=()
+for t in curl openssl; do command -v "$t" >/dev/null 2>&1 || MISSING_PKGS+=("$t"); done
+NEED_DOCKER=0; NEED_COMPOSE=0
+command -v docker >/dev/null 2>&1 || NEED_DOCKER=1
+# 'docker compose version' needs no daemon access, so this works before the
+# user is in the docker group.
+[[ $NEED_DOCKER == 1 ]] || docker compose version >/dev/null 2>&1 || NEED_COMPOSE=1
+
+if (( ${#MISSING_PKGS[@]} || NEED_DOCKER || NEED_COMPOSE )); then
+  WANT=("${MISSING_PKGS[@]}")
+  (( NEED_DOCKER ))  && WANT+=("docker")
+  (( NEED_DOCKER || NEED_COMPOSE )) && WANT+=("docker-compose-plugin")
+  if [[ -z "$(docker_repo_os)" ]] || ! command -v apt-get >/dev/null 2>&1; then
+    die "missing tools: ${WANT[*]}
+       Install them, then re-run ./install.sh. Docker Engine + Compose plugin:
+       https://docs.docker.com/engine/install/ (Docker Desktop on macOS/Windows)"
+  fi
+  log "Missing on this machine: ${WANT[*]}"
+  (( NEED_DOCKER || NEED_COMPOSE )) && echo "    Docker comes from Docker's official apt repository (download.docker.com)."
+  confirm "Install them now with apt (uses sudo)?" \
+    || die "missing tools: ${WANT[*]} — install them, or re-run with INSTALL_ASSUME_YES=1 to let this script do it"
+
+  export DEBIAN_FRONTEND=noninteractive
+  as_root apt-get update -qq
+  # curl + ca-certificates are also what the Docker repo setup needs.
+  as_root apt-get install -y -qq ca-certificates curl openssl >/dev/null
+
+  if (( NEED_DOCKER || NEED_COMPOSE )); then
+    log "Adding Docker's apt repository"
+    add_docker_apt_repo
+    if (( NEED_DOCKER )); then
+      log "Installing Docker Engine + Compose plugin"
+      as_root apt-get install -y -qq docker-ce docker-ce-cli containerd.io \
+        docker-buildx-plugin docker-compose-plugin >/dev/null
+    else
+      # Docker is already here (maybe distro docker.io); add only the plugin.
+      log "Installing the Docker Compose plugin"
+      as_root apt-get install -y -qq docker-compose-plugin >/dev/null
+    fi
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      as_root systemctl enable --now docker >/dev/null 2>&1 || true
+    fi
+  fi
+  for t in docker curl openssl; do
+    command -v "$t" >/dev/null 2>&1 || die "installation finished but $t is still missing — check the apt output above"
+  done
+  docker compose version >/dev/null 2>&1 \
+    || die "installation finished but 'docker compose' still does not work — check the apt output above"
+fi
+
+# ---------- Preflight: docker access ----------------------------------------
+# A user just added to the docker group only gets it at their next login. For
+# this run, go through sudo instead of failing halfway; every docker call
+# below goes through this wrapper.
+
+DOCKER_CMD=(command docker)
+# shellcheck disable=SC2032
+docker() { "${DOCKER_CMD[@]}" "$@"; }
+
+if ! command docker info >/dev/null 2>&1; then
+  ME="$(id -un)"
+  if [[ $EUID -ne 0 && " $(id -nG "$ME") " != *" docker "* ]] \
+     && getent group docker >/dev/null 2>&1; then
+    log "Adding $ME to the docker group (takes effect at your next login)"
+    as_root usermod -aG docker "$ME"
+  fi
+  # shellcheck disable=SC2033  # the real binary, on purpose
+  if [[ $EUID -ne 0 ]] && command -v sudo >/dev/null 2>&1 && sudo docker info >/dev/null 2>&1; then
+    log "Using 'sudo docker' for this run — log out and back in (or run 'newgrp docker') to use docker without sudo afterwards"
+    DOCKER_CMD=(sudo docker)
+  else
+    die "docker daemon not reachable (is it running? 'sudo systemctl start docker')"
+  fi
+fi
+
 # Compose prefixes volume keys with the project name (default "invoices"),
 # so the postgres volume is usually invoices_invoices_pgdata. A stale volume
 # means postgres keeps its OLD password and ignores the generated one —
@@ -46,14 +176,6 @@ for v in "${PROJ}_invoices_pgdata" invoices_pgdata; do
   docker volume inspect "$v" >/dev/null 2>&1 \
     && die "Docker volume $v already exists — there is InvoLoops data (or an old dev leftover) on this machine. 'docker compose down -v' first if you really mean to start fresh."
 done
-
-# ---------- Preflight --------------------------------------------------------
-
-MISSING=()
-for t in docker openssl curl; do command -v "$t" >/dev/null 2>&1 || MISSING+=("$t"); done
-docker compose version >/dev/null 2>&1 || MISSING+=("docker-compose-plugin")
-[[ ${#MISSING[@]} -gt 0 ]] && die "missing tools: ${MISSING[*]}"
-docker info >/dev/null 2>&1 || die "docker daemon not reachable (is it running? are you in the docker group?)"
 
 # ---------- The two questions ------------------------------------------------
 
@@ -191,7 +313,7 @@ docker compose up -d --build app cron
 log "Waiting for first boot (migrations run now)"
 READY=0
 for _ in $(seq 1 120); do
-  docker logs --tail=200 invoices-app 2>&1 | grep -q '✓ Ready in' && { READY=1; break; }
+  grep -q '✓ Ready in' <<<"$(docker logs --tail=200 invoices-app 2>&1)" && { READY=1; break; }
   sleep 3
 done
 [[ "$READY" == "1" ]] || die "app did not become ready — docker logs invoices-app"
@@ -223,7 +345,7 @@ printf 'SIGNING_KEY_ID="%s"\n' "$SIGNING_KEY_ID" >> .env
 log "Restarting the app with the signing key"
 docker compose up -d app
 for _ in $(seq 1 40); do
-  docker logs --tail=50 invoices-app 2>&1 | grep -q '✓ Ready in' && break; sleep 3
+  grep -q '✓ Ready in' <<<"$(docker logs --tail=50 invoices-app 2>&1)" && break; sleep 3
 done
 
 log "Creating your admin account"

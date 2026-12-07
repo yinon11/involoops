@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import puppeteer from "puppeteer";
+import { guardPdfPage } from "@/lib/pdf/guard-page";
 import type { TemplateConfig, InvoiceData } from "@/types/template";
 import {
   renderInvoiceHtml,
@@ -76,6 +77,7 @@ export async function generateInvoicePdf(
   let unsignedBuffer: Buffer;
   try {
     const page = await browser.newPage();
+    await guardPdfPage(page);
     // Match the A4 width so the frozen gap is the one print will use.
     await page.setViewport({
       width: mmToCssPx(pdfContentWidthMm()),

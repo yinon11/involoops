@@ -5,7 +5,7 @@ import { ApiError, apiErrors } from "@/lib/api/errors";
 import { getBusinessEntityForUserOrNull } from "@/lib/rbac/current-business-entity";
 import { serializeBusinessEntity } from "@/lib/api/serializers/business-entity";
 import { taxAuthorityConnectionFor } from "@/lib/shaam/connection-state";
-import { updateBusinessEntityForUser } from "@/features/generator/actions/business-entity-actions";
+import { updateBusinessEntityForUser } from "@/lib/business-entity/update-for-user";
 import { ENTITY_TYPES } from "@/db/schema/business-entities";
 import { AuthorizationError } from "@/lib/rbac/authorize";
 

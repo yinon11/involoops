@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { and, isNotNull, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { purgeUserNow } from "@/actions/gdpr-actions";
+import { purgeUserNow } from "@/lib/gdpr/purge-user";
 
 /**
  * Constant-time compare against the configured CRON_SECRET. Returns false if

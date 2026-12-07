@@ -196,6 +196,9 @@ export const templateUpsertSchema = z.object({
     .string()
     .url()
     .max(1024)
+    // `.url()` accepts any scheme, including the internal `s3:` ref the
+    // renderer downloads from the bucket.
+    .refine((v) => /^https?:\/\//i.test(v), { message: "Must be an http(s) URL" })
     .describe(
       "Public HTTPS URL for the issuer logo. Fetched at render time and " +
         "embedded into the PDF — host it somewhere stable.",

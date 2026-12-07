@@ -2,18 +2,13 @@
 
 import { z } from "zod";
 import { headers } from "next/headers";
+import { trustedClientIp } from "@/lib/http/client-ip";
 import { sendContactMessage } from "@/lib/email/transactional";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getDictionary } from "@/lib/i18n/server";
 
 async function getClientIp(): Promise<string> {
-  const h = await headers();
-  const xff = h.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return h.get("x-real-ip")?.trim() || "unknown";
+  return trustedClientIp(await headers());
 }
 
 const contactSchema = z.object({

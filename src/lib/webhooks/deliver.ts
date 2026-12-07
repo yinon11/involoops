@@ -118,6 +118,10 @@ export async function executeDelivery(
     const resp = await fetch(urlOk.toString(), {
       method: "POST",
       signal: controller.signal,
+      // Never follow a redirect: the SSRF check above covers only this URL,
+      // and the response snippet is shown back to the endpoint's owner, so a
+      // 302 to an internal address would turn this into a read of it.
+      redirect: "manual",
       headers: {
         "content-type": "application/json; charset=utf-8",
         "user-agent": "InvoLoops-Webhook/1.0",

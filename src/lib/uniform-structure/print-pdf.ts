@@ -1,4 +1,5 @@
 import puppeteer from "puppeteer";
+import { guardPdfPage } from "@/lib/pdf/guard-page";
 
 export async function htmlToPdfBuffer(html: string): Promise<Buffer> {
   const browser = await puppeteer.launch({
@@ -12,6 +13,7 @@ export async function htmlToPdfBuffer(html: string): Promise<Buffer> {
   });
   try {
     const page = await browser.newPage();
+    await guardPdfPage(page);
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({
       format: "A4",

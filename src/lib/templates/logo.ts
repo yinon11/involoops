@@ -44,6 +44,30 @@ function contentTypeFromKey(key: string): string {
   return "application/octet-stream";
 }
 
+const LOGO_NAME = /^[a-zA-Z0-9-]{1,128}\.(png|jpe?g|webp|svg)$/i;
+
+/**
+ * Whether `value` may be saved as `userId`'s template logo. An `s3:` ref must
+ * name one of that user's own uploaded logos: the PDF renderer downloads the
+ * key and embeds it, so a ref to any other key would draw another account's
+ * file (an uploaded receipt image, say) into this user's PDF.
+ */
+export function isStorableLogoUrl(value: string | null | undefined, userId: string): boolean {
+  if (value === null || value === undefined || value === "") return true;
+  if (isStoredS3Ref(value)) {
+    const key = keyOf(value);
+    const prefix = `${userId}/logos/`;
+    return key.startsWith(prefix) && LOGO_NAME.test(key.slice(prefix.length));
+  }
+  if (/^data:image\//i.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export interface ResolveTemplateLogoOptions {
   /**
    * When true, fetch the bytes from S3 and return a `data:` URL. Use

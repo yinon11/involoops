@@ -2,6 +2,7 @@
 
 import crypto from "crypto";
 import { headers } from "next/headers";
+import { trustedClientIp } from "@/lib/http/client-ip";
 import { revalidatePath } from "next/cache";
 import { and, eq, ne, sql, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
@@ -36,10 +37,7 @@ async function requireUser(): Promise<{ id: string; email: string; name: string 
 }
 
 async function clientIp(): Promise<string> {
-  const h = await headers();
-  const xff = h.get("x-forwarded-for");
-  const first = xff?.split(",")[0]?.trim();
-  return first || h.get("x-real-ip")?.trim() || "unknown";
+  return trustedClientIp(await headers());
 }
 
 /** List the signed-in user's additional forwarding addresses. */

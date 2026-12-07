@@ -2,7 +2,7 @@
 
 import crypto from "crypto";
 import { z } from "zod";
-import { and, desc, eq, isNull, gt } from "drizzle-orm";
+import { and, eq, isNull, gt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/db";
@@ -408,12 +408,4 @@ export async function acceptTeamInvitation(
 
   revalidatePath("/dashboard");
   return { ok: true };
-}
-
-export async function listOwnerInvitations(ownerUserId: string) {
-  return db
-    .select()
-    .from(accountInvitations)
-    .where(eq(accountInvitations.ownerUserId, ownerUserId))
-    .orderBy(desc(accountInvitations.createdAt));
 }

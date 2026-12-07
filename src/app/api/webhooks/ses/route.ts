@@ -5,8 +5,9 @@ import { userEmailPreferences } from "@/db/schema/user-email-preferences";
 import { eq, sql } from "drizzle-orm";
 import { onFunnelEvent } from "@/lib/email/funnel-event-service";
 import { FunnelEvents } from "@/lib/email/funnel-constants";
+import { isSnsUrl, verifySnsMessage, type SnsEnvelope } from "@/lib/email/sns-verify";
 
-interface SnsMessage {
+interface SnsMessage extends SnsEnvelope {
   Type: string;
   SubscribeURL?: string;
   Message: string;
@@ -52,16 +53,26 @@ interface SesEvent {
 /**
  * POST /api/webhooks/ses
  * Receives SES event notifications via SNS.
- * Publicly accessible — no auth required.
+ * Publicly reachable; every message must carry a valid SNS signature.
  */
 export async function POST(request: Request) {
   try {
     const body = await request.text();
     const snsMessage: SnsMessage = JSON.parse(body);
 
+    // Public route: only act on messages SNS itself signed. A forged post
+    // could otherwise record fake bounces / complaints (which unsubscribe the
+    // user) or make the server fetch any URL as a "SubscribeURL".
+    if (!(await verifySnsMessage(snsMessage))) {
+      return NextResponse.json({ ok: false }, { status: 403 });
+    }
+
     // Handle SNS subscription confirmation
     if (snsMessage.Type === "SubscriptionConfirmation" && snsMessage.SubscribeURL) {
-      await fetch(snsMessage.SubscribeURL);
+      if (!isSnsUrl(snsMessage.SubscribeURL)) {
+        return NextResponse.json({ ok: false }, { status: 400 });
+      }
+      await fetch(snsMessage.SubscribeURL, { redirect: "error" });
       return NextResponse.json({ ok: true });
     }
 

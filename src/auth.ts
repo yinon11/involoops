@@ -12,6 +12,7 @@ import { db } from "@/db";
 import { accountLinks, accounts, users } from "@/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { authDebug, authLogError } from "@/lib/auth-debug";
+import { clientIpFromRequest, enforceRateLimit } from "@/lib/rate-limit";
 import { assignFreePlan } from "@/lib/assign-free-plan";
 import { sendNewUserSignupNotification } from "@/lib/email/transactional";
 import { authConfig, SESSION_COOKIE_NAME, SECURE_COOKIES } from "@/auth.config";
@@ -228,13 +229,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
         mfaCode: { label: "MFA Code", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
         const email = credentials.email as string;
         const password = credentials.password as string;
+
+        // `loginAction` rate-limits too, but Auth.js also accepts a direct
+        // POST to /api/auth/callback/credentials, which never runs it. Limit
+        // here as well (separate buckets, so a normal login through the form
+        // is not counted twice against the same budget) — otherwise both the
+        // password and the 6-digit TOTP can be guessed at full speed.
+        const ip = clientIpFromRequest(request);
+        const ipLimit = await enforceRateLimit(`authorize:ip:${ip}`, 30, 5 * 60);
+        if (!ipLimit.ok) return null;
+        const emailLimit = await enforceRateLimit(
+          `authorize:email:${email.trim().toLowerCase()}`,
+          15,
+          15 * 60,
+        );
+        if (!emailLimit.ok) return null;
         const mfaCode =
           typeof credentials.mfaCode === "string" ? credentials.mfaCode : "";
 

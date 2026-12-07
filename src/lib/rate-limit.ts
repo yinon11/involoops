@@ -9,6 +9,8 @@
  * All entries auto-expire; the map is bounded by periodic sweep.
  */
 
+import { trustedClientIp } from "@/lib/http/client-ip";
+
 type Bucket = {
   /** Timestamps (ms) of hits still inside the window. */
   hits: number[];
@@ -142,16 +144,10 @@ export async function recordRateLimitHit(
 }
 
 /**
- * Best-effort client IP from a Next.js request. Falls back to "unknown".
- * X-Forwarded-For is spoofable but it's the standard behind reverse proxies.
+ * Client IP from a Next.js request, for rate-limit keys. Falls back to
+ * "unknown". See `trustedClientIp`: the first `X-Forwarded-For` entry is
+ * client-written, so it is never used.
  */
 export function clientIpFromRequest(req: Request): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  const real = req.headers.get("x-real-ip");
-  if (real?.trim()) return real.trim();
-  return "unknown";
+  return trustedClientIp(req.headers);
 }

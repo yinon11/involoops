@@ -20,6 +20,8 @@ The installer asks for your **app URL** (default `http://localhost:3055`) and an
 
 **Requirements:** Docker with the Compose plugin (Docker Desktop is fine), `openssl`, `curl`.
 
+**Fresh Ubuntu / Debian server?** You don't need to install those first. If any are missing, the installer lists them and asks before installing them with `apt` (Docker comes from [Docker's official apt repository](https://docs.docker.com/engine/install/ubuntu/)). Run it as a user with `sudo`; it also adds you to the `docker` group. That group only applies from your next login, so the first run uses `sudo docker` and says so. For unattended installs, add `INSTALL_ASSUME_YES=1`. On other systems the installer stops and names what is missing.
+
 | Platform | Supported? |
 |---|---|
 | Linux | ✓ natively |

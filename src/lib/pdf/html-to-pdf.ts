@@ -1,4 +1,5 @@
 import puppeteer from "puppeteer";
+import { guardPdfPage } from "@/lib/pdf/guard-page";
 
 export interface HtmlToPdfMargin {
   top: string;
@@ -40,6 +41,7 @@ export async function renderHtmlToPdf(
   });
   try {
     const page = await browser.newPage();
+    await guardPdfPage(page);
     await page.emulateMediaType("print");
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({

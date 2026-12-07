@@ -394,6 +394,17 @@ export async function linkMilestoneToInvoice(
     );
   if (!existing) throw new Error("Milestone not found");
 
+  // The invoice must be this account's too: the project page joins the
+  // linked invoice and shows its number.
+  const [invoice] = await db
+    .select({ id: outboundInvoices.id })
+    .from(outboundInvoices)
+    .where(
+      and(eq(outboundInvoices.id, invoiceId), eq(outboundInvoices.userId, userId)),
+    )
+    .limit(1);
+  if (!invoice) throw new Error("Invoice not found");
+
   const [row] = await db
     .update(projectMilestones)
     .set({ outboundInvoiceId: invoiceId, status: "invoiced" })

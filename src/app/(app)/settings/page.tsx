@@ -25,7 +25,7 @@ import { getDeletionStatus } from "@/actions/gdpr-actions";
 import { resolveDisplayCurrency } from "@/lib/fx";
 import { TeamCard } from "@/components/settings/team-card";
 import { listTeamMembers } from "@/lib/team/server";
-import { listOwnerInvitations } from "@/actions/team-invitation-actions";
+import { listOwnerInvitations } from "@/lib/team/owner-invitations";
 
 export default async function SettingsPage({
   searchParams,

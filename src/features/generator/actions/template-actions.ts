@@ -5,6 +5,7 @@ import { invoiceTemplates } from "@/db/schema";
 import { auth } from "@/auth";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { isStorableLogoUrl } from "@/lib/templates/logo";
 import type { TemplateDesignId } from "@/types/template";
 import {
   isDocumentFontId,
@@ -80,8 +81,51 @@ export type TemplateInput = {
   isDefault?: boolean;
 };
 
-export async function upsertTemplate(data: TemplateInput, id?: string) {
+/**
+ * The columns a caller may set. `TemplateInput` is only a compile-time type:
+ * a server action receives whatever object the client posts, so spreading it
+ * into `.set()` would let a caller write `userId` (moving the template, bank
+ * details included, into another account) or any other column.
+ */
+const TEMPLATE_INPUT_KEYS = [
+  "name",
+  "designId",
+  "fontId",
+  "accentColor",
+  "logoUrl",
+  "businessPhone",
+  "businessEmail",
+  "businessWebsite",
+  "showVatBreakdown",
+  "showBankDetails",
+  "bankAccountHolder",
+  "bankName",
+  "bankBranch",
+  "bankAccountNumber",
+  "bankIban",
+  "bankSwift",
+  "bankTransferNote",
+  "defaultCurrency",
+  "defaultLanguage",
+  "isDefault",
+] as const satisfies readonly (keyof TemplateInput)[];
+
+function pickTemplateInput(raw: TemplateInput): TemplateInput {
+  const out: Record<string, unknown> = {};
+  if (!raw || typeof raw !== "object") return out as TemplateInput;
+  for (const key of TEMPLATE_INPUT_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) out[key] = raw[key];
+  }
+  return out as TemplateInput;
+}
+
+export async function upsertTemplate(rawData: TemplateInput, id?: string) {
   const userId = await requireUserId();
+  const data = pickTemplateInput(rawData);
+
+  if (!isStorableLogoUrl(data.logoUrl, userId)) {
+    throw new Error("Logo must be an uploaded image or an http(s) URL.");
+  }
 
   // The renderer interpolates the accent into `style` attributes, so the
   // column is validated as hex on the way in. Refusing here rather than

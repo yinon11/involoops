@@ -64,6 +64,9 @@ export async function GET(
       headers: {
         "Content-Type": contentTypeForExt(name),
         "X-Content-Type-Options": "nosniff",
+        // An uploaded SVG can carry script; opened directly on our origin it
+        // would run with the user's session. `<img>` never runs it anyway.
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         // Logos are immutable per UUID — a new upload mints a new name.
         // Cache aggressively in the browser; `private` keeps it out of
         // shared caches (Cloudflare, corporate proxies) since the bytes
