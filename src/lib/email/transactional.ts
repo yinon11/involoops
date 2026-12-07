@@ -1,3 +1,4 @@
+import { safeDisplayName } from "@/lib/email/send-limits";
 import { db } from "@/db";
 import { users } from "@/db/schema/users";
 import { eq } from "drizzle-orm";
@@ -130,11 +131,9 @@ export async function sendEmailVerificationEmail(
 ): Promise<SendResult> {
   const link = `${appOrigin()}/verify-email?token=${encodeURIComponent(token)}&email=${encodeURIComponent(to)}`;
   const lang = normalizeLocale(locale);
-  const greetingName = name?.trim()
-    ? name.trim()
-    : lang === "he"
-      ? "שלום"
-      : "there";
+  const greetingName =
+    safeDisplayName(name, process.env.AUTH_URL) ??
+    (lang === "he" ? "שלום" : "there");
   return sendFromTemplate({
     code: "email-verify",
     locale: lang,

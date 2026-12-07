@@ -35,12 +35,16 @@ import {
   cancelAfterShaamRejection,
   cancelAfterVoluntaryAllocationDecline,
   issueOutboundInvoice,
-  sendOutboundInvoiceByEmail,
 } from "@/features/generator/actions/outbound-invoice-actions";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/client";
+import { writeStoredDocLanguage } from "@/lib/documents/doc-language";
 import { format } from "@/lib/i18n";
-import { displayDocumentNumber } from "@/lib/documents/display-number";
+import { RAISE_LIMIT_CONTACT_EMAIL } from "@/lib/outbound/daily-limit-contact";
+import {
+  displayDocumentNumber,
+  INVOICE_PDF_KIND_HEADER,
+} from "@/lib/documents/display-number";
 import { canCancelWithoutCreditNote } from "@/lib/documents/cancellation";
 import type { DocumentType } from "@/lib/documents/types";
 import type { OutboundInvoiceStatus } from "@/db/schema/outbound-invoices";
@@ -207,11 +211,19 @@ export function InvoiceViewClient({
   const { dict } = useI18n();
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState<OutboundInvoiceStatus>(initialStatus);
-  const shownNumber = displayDocumentNumber({
-    id: invoiceId,
-    status,
-    formattedNumber,
-  });
+  // The fiscal number arrives with the issue result. Until then the prop
+  // is still the draft placeholder the page rendered with.
+  const [issuedNumber, setIssuedNumber] = useState<string | null>(null);
+  const shownNumber =
+    issuedNumber ??
+    displayDocumentNumber({
+      id: invoiceId,
+      status,
+      formattedNumber,
+    });
+  // This visit keeps showing the מקור that just went out. A later load
+  // of the page has no flag, so it shows the certified copy.
+  const showSentOriginal = useRef(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [issueModalOpen, setIssueModalOpen] = useState(false);
@@ -238,8 +250,22 @@ export function InvoiceViewClient({
   const scrollToReverseCharge = useRef(false);
 
   useEffect(() => {
-    setPreviewInvoice(invoice);
+    setPreviewInvoice(
+      showSentOriginal.current
+        ? { ...invoice, copyMarker: "original" }
+        : invoice,
+    );
   }, [invoice]);
+
+  function noteHandout(kind: "original" | "copy") {
+    if (kind === "original") {
+      showSentOriginal.current = true;
+      setPreviewInvoice((inv) => ({ ...inv, copyMarker: "original" }));
+      return;
+    }
+    showSentOriginal.current = false;
+    setPreviewInvoice((inv) => ({ ...inv, copyMarker: "copy" }));
+  }
 
   useEffect(() => {
     if (!reverseChargeOn || !scrollToReverseCharge.current) return;
@@ -251,6 +277,7 @@ export function InvoiceViewClient({
 
   async function handleLanguageChange(next: string) {
     if (next !== "he" && next !== "en") return;
+    writeStoredDocLanguage(next);
     const prev = previewInvoice.language;
     setPreviewInvoice((inv) => ({ ...inv, language: next }));
     setLanguageSaving(true);
@@ -266,6 +293,7 @@ export function InvoiceViewClient({
   }
 
   function handleCancelDocument() {
+    showSentOriginal.current = false;
     setCancelOpen(false);
     setIssueError(null);
     startTransition(async () => {
@@ -293,9 +321,8 @@ export function InvoiceViewClient({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setPreviewInvoice((inv) =>
-        inv.copyMarker === "original" ? { ...inv, copyMarker: "copy" } : inv,
-      );
+      const kind = res.headers.get(INVOICE_PDF_KIND_HEADER);
+      if (kind === "original" || kind === "copy") noteHandout(kind);
       router.refresh();
     } catch {
       alert("Failed to generate PDF. Please try again.");
@@ -323,17 +350,41 @@ export function InvoiceViewClient({
     });
   }
 
-  function buildDefaultSubject(): string {
+  function buildDefaultSubject(number = shownNumber): string {
     return dict.outbound.sendModal.defaultSubject
-      .replace("{number}", formattedNumber)
+      .replace("{number}", number)
       .replace("{business}", config.businessName ?? "");
   }
 
-  function buildDefaultBody(): string {
+  function buildDefaultBody(number = shownNumber): string {
     return dict.outbound.sendModal.defaultBody
       .replace("{customer}", invoice.customerName ?? "")
-      .replace("{number}", formattedNumber)
+      .replace("{number}", number)
       .replace("{business}", config.businessName ?? "");
+  }
+
+  function noteIssuedDelivery(autoSend: {
+    outcome: "sent" | "queued" | "failed" | "no_email";
+    to?: string | null;
+    handedKind?: "original" | "copy";
+    error?: string;
+  } | undefined) {
+    if (!autoSend || autoSend.outcome === "no_email") return;
+    if (autoSend.outcome === "sent" && autoSend.to && autoSend.handedKind) {
+      setStatus("sent");
+      noteHandout(autoSend.handedKind);
+      toast.success(
+        dict.outbound.sendModal.sentSuccess.replace("{email}", autoSend.to),
+      );
+      return;
+    }
+    if (autoSend.outcome === "queued") {
+      toast.success(dict.outbound.sendModal.queuedSuccess);
+      return;
+    }
+    if (autoSend.outcome === "failed") {
+      toast.error(autoSend.error ?? "Failed to email the invoice");
+    }
   }
 
   /**
@@ -388,7 +439,12 @@ export function InvoiceViewClient({
       setIssueError(
         result.documentsLocked
           ? dict.outbound.issuanceLockedBody
-          : result.customerTaxIdRequired
+          : result.accountDailyLimit
+            ? format(dict.outbound.accountDailyLimitBody, {
+                limit: result.accountDailyLimit.limit,
+                email: RAISE_LIMIT_CONTACT_EMAIL,
+              })
+            : result.customerTaxIdRequired
             ? dict.outbound.issueModal.customerTaxIdBlockedBody
             : result.reverseChargeRefusedByIta
               ? dict.reverseCharge.refusedByIta
@@ -413,44 +469,34 @@ export function InvoiceViewClient({
           number: result.formattedNumber,
         }),
       );
+      noteIssuedDelivery(result.autoSend);
       router.push(`/outbound/${result.replacementInvoiceId}`);
       return;
     }
     setRejectionOpen(false);
     setVoluntaryDecline(null);
+    const number = result.formattedNumber;
+    setIssuedNumber(number);
     setStatus("issued");
     setIssueModalOpen(false);
+    setPreviewInvoice((inv) => ({
+      ...inv,
+      invoiceNumber: number,
+      copyMarker: "original",
+    }));
 
-    const customerEmail = customer?.email?.trim() ?? "";
-    const canSend = Boolean(customer && customerEmail);
-
-    if (canSend && autoSendPreference === true) {
-      const sendResult = await sendOutboundInvoiceByEmail({
-        invoiceId,
-        to: customerEmail,
-        subject: buildDefaultSubject(),
-        body: buildDefaultBody(),
-        attachWithholdingCertificate: Boolean(
-          withholdingCertificate?.attachByDefault,
-        ),
-      });
-      if (sendResult.success) {
-        setStatus(sendResult.newStatus);
-        toast.success(
-          dict.outbound.sendModal.sentSuccess.replace(
-            "{email}",
-            customerEmail,
-          ),
-        );
-      } else {
-        toast.error(sendResult.error);
-      }
+    noteIssuedDelivery(result.autoSend);
+    if (result.autoSend) {
       router.refresh();
       return;
     }
 
+    const customerEmail = customer?.email?.trim() ?? "";
+    const canSend = Boolean(customer && customerEmail);
+
     if (canSend && autoSendPreference === null) {
       setPostIssuePromptOpen(true);
+      router.refresh();
       return;
     }
 
@@ -464,6 +510,7 @@ export function InvoiceViewClient({
   }
 
   async function handleCancelVoluntaryDecline() {
+    showSentOriginal.current = false;
     const result = await cancelAfterVoluntaryAllocationDecline(invoiceId);
     if (!result.success) {
       setIssueError(result.error);
@@ -475,6 +522,7 @@ export function InvoiceViewClient({
   }
 
   async function handleCancelAfterRejection() {
+    showSentOriginal.current = false;
     const result = await cancelAfterShaamRejection(invoiceId);
     if (!result.success) {
       setIssueError(result.error);
@@ -910,17 +958,17 @@ export function InvoiceViewClient({
         open={sendModalOpen}
         onOpenChange={setSendModalOpen}
         invoiceId={invoiceId}
-        formattedNumber={formattedNumber}
+        formattedNumber={shownNumber}
         defaultTo={invoice.customerEmail ?? ""}
         defaultSubject={buildDefaultSubject()}
         defaultBody={buildDefaultBody()}
         shaamStatus={shaamStatus}
         withholdingCertificate={withholdingCertificate}
-        onSent={() => {
-          if (status === "issued") setStatus("sent");
-          setPreviewInvoice((inv) =>
-            inv.copyMarker === "original" ? { ...inv, copyMarker: "copy" } : inv,
-          );
+        onSent={(handedKind) => {
+          if (handedKind) {
+            if (status === "issued") setStatus("sent");
+            noteHandout(handedKind);
+          }
           router.refresh();
         }}
       />
@@ -930,7 +978,7 @@ export function InvoiceViewClient({
           open={postIssuePromptOpen}
           onOpenChange={setPostIssuePromptOpen}
           invoiceId={invoiceId}
-          formattedNumber={formattedNumber}
+          formattedNumber={shownNumber}
           customerId={customer.id}
           customerName={customer.name}
           customerEmail={customer.email?.trim() ?? ""}
@@ -940,7 +988,10 @@ export function InvoiceViewClient({
             withholdingCertificate?.attachByDefault,
           )}
           onSent={(result) => {
-            if (result.success) setStatus(result.newStatus);
+            if (result.success) {
+              setStatus(result.newStatus);
+              noteHandout(result.handedKind);
+            }
             router.refresh();
           }}
         />

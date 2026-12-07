@@ -14,6 +14,7 @@ import {
   Rocket,
   Boxes,
   ChevronRight,
+  Play,
 } from "lucide-react";
 import {
   swaggerUiTagAnchor,
@@ -33,6 +34,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
   { id: "quickstart", label: "Quickstart", icon: Rocket },
   { id: "auth", label: "Authentication", icon: KeyRound },
   { id: "mcp", label: "MCP", icon: Boxes },
+  { id: "mcp-videos", label: "MCP videos", icon: Play },
   { id: "errors", label: "Errors (RFC 7807)", icon: AlertTriangle },
   { id: "idempotency", label: "Idempotency", icon: Repeat },
   { id: "pagination", label: "Pagination", icon: ListOrdered },

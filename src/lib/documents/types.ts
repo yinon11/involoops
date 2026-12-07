@@ -36,3 +36,15 @@ export function isDocumentType(value: unknown): value is DocumentType {
     (DOCUMENT_TYPES as readonly string[]).includes(value)
   );
 }
+
+/**
+ * Which documents may carry the business's withholding-tax certificate
+ * (אישור ניכוי מס במקור). The payer withholds when paying a tax invoice;
+ * a חשבונית מס קבלה or a קבלה records a payment already made, so the
+ * certificate is not sent with them even when "attach by default" is on.
+ */
+export function documentTypeCarriesWithholdingCertificate(
+  documentType: DocumentType,
+): boolean {
+  return documentType === "TAX_INVOICE";
+}

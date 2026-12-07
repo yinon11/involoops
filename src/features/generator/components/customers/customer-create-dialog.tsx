@@ -39,16 +39,24 @@ interface Props {
   variant?: "primary" | "ghost";
   /** When provided, navigate here with the new customer's id appended. */
   redirectToDetail?: boolean;
+  /**
+   * Opened from the URL — the sidebar's New → Customer lands on
+   * `/customers?new=1`. The page also keys the dialog on this, so arriving at
+   * `?new=1` from `/customers` remounts it open, and closing it strips the
+   * param so the next New → Customer is a real navigation again.
+   */
+  defaultOpen?: boolean;
 }
 
 export function CustomerCreateDialog({
   labels,
   variant = "primary",
   redirectToDetail = true,
+  defaultOpen = false,
 }: Props) {
   const router = useRouter();
   const { dict } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -68,6 +76,12 @@ export function CustomerCreateDialog({
     setError(null);
   }
 
+  function close() {
+    setOpen(false);
+    reset();
+    if (defaultOpen) router.replace("/customers", { scroll: false });
+  }
+
   async function handleCreate() {
     if (!name.trim()) {
       setError(labels.errorNameRequired);
@@ -84,11 +98,12 @@ export function CustomerCreateDialog({
         address: address.trim() || undefined,
         notes: notes.trim() || undefined,
       });
-      setOpen(false);
-      reset();
       if (redirectToDetail && row?.id) {
+        setOpen(false);
+        reset();
         router.push(`/customers/${row.id}`);
       } else {
+        close();
         router.refresh();
       }
     } catch (err) {
@@ -102,8 +117,8 @@ export function CustomerCreateDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) reset();
+        if (next) setOpen(true);
+        else close();
       }}
     >
       <DialogTrigger asChild>
@@ -183,7 +198,7 @@ export function CustomerCreateDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => setOpen(false)}
+            onClick={close}
             disabled={loading}
           >
             {labels.cancel}

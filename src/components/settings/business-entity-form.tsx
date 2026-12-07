@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { updateMyBusinessEntity } from "@/features/generator/actions/business-entity-actions";
+import { isValidEmailAddress } from "@/lib/email/address";
 import {
   INVALID_OSEK_CHECKSUM_MESSAGE,
   INVALID_OSEK_FORMAT_MESSAGE,
@@ -90,6 +91,18 @@ export function BusinessEntityForm({ initial, labels }: Props) {
   function save() {
     setError(null);
     setSavedAt(null);
+    // The two fields a person can get wrong, checked here so they read
+    // the message in their own language and without a round trip. The
+    // server validates both as well — this is not the only guard.
+    if (!legalName.trim()) {
+      setError(labels.errors.legalNameRequired);
+      return;
+    }
+    const emailTrimmed = email.trim();
+    if (emailTrimmed && !isValidEmailAddress(emailTrimmed)) {
+      setError(labels.errors.emailInvalid);
+      return;
+    }
     // Spec 09: enforce 9-digit osekMurshe when required by entity
     // type. Tax invoices above threshold without a valid 9-digit
     // number will fail at SHAAM submission time; catching it here
@@ -129,7 +142,7 @@ export function BusinessEntityForm({ initial, labels }: Props) {
             country: country.trim() || undefined,
           },
           phone: phone.trim(),
-          email: email.trim(),
+          email: emailTrimmed,
           taxYearStartsMonth,
           defaultVatInclusive,
         });

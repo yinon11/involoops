@@ -17,6 +17,7 @@ This repo uses **Next.js 16** with **React 19**. APIs and file layout can differ
 | Files | S3-compatible (**MinIO** / AWS); clients in `src/lib/storage.ts`, `src/actions/upload-actions.ts` |
 | Email | **Amazon SES** (`src/lib/email/ses.ts`, `SES_*` env vars) |
 | Payments | **Stripe** (`src/lib/stripe.ts`, `src/app/api/webhooks/stripe/`) |
+| Clearing (tenant's own) | **Grow/Meshulam**, provider-agnostic adapters in `src/lib/payments/` |
 | UI | Tailwind v4, Radix/shadcn-style components under `src/components/ui/` |
 | AI extraction | **Anthropic** (optional): `ANTHROPIC_API_KEY`; logic under `src/lib/extraction/` |
 
@@ -64,7 +65,7 @@ Anything outside both feature folders (e.g. `src/components/settings/**`) may im
 ## Proxy (`src/proxy.ts`, formerly `middleware.ts`)
 
 - **Default:** requests go through Auth.js middleware; unauthenticated users are redirected to `/login` with `callbackUrl`.
-- **Skipped (public):** `/`, legal pages (`/privacy`, `/terms`, `/accessibility`), `/contact`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/api/auth/*`, `/api/webhooks/ses`, `/api/webhooks/gmail`, `/api/webhooks/stripe`, `/api/cron/*`.
+- **Skipped (public):** `/`, legal pages (`/privacy`, `/terms`, `/accessibility`), `/contact`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/api/auth/*`, `/api/webhooks/ses`, `/api/webhooks/gmail`, `/api/webhooks/stripe`, `/api/webhooks/payments/*`, `/api/cron/*`, `/consent/*`, `/pay/*`.
 - **Special case:** `/api/files/preview` — middleware skips `protectedAuth` (`NextResponse.next()` only) so the **route handler** enforces auth; avoids redirecting API/iframe clients to `/login` HTML.
 
 ## Auth (`src/auth.ts`)
@@ -118,12 +119,74 @@ Do not duplicate the full list here—**`.env.example`** is authoritative. Group
 
 ## Security-sensitive areas
 
+- **Email to an address a user chose** — call `guardUserEmailSend` (`src/lib/email/send-guard.ts`) right before sending, with the user-written text. It limits volume per account, per document and for all accounts together, and refuses links to other sites. The sandbox sends no mail at all (`OUTBOUND_EMAIL=off` in `docker-compose.sandbox.yml`). It also refuses requests from outside Israel unless the account has the `email_outside_israel` grant (Admin > Users). Invoice email is currently switched off entirely (`INVOICE_EMAIL_ENABLED` in `send-limits.ts`). Added after two accounts sent about 69,000 phishing emails through invoice sending (November 2026).
 - **Stripe webhook** — verify signature with `STRIPE_WEBHOOK_SECRET`.
 - **Gmail webhook** — Pub/Sub OIDC audience (`GMAIL_PUBSUB_AUDIENCE`).
 - **Cron** — require `Authorization: Bearer <CRON_SECRET>`.
 - **Uploads** — preserve user scoping and size limits from existing presign/process routes.
+- **Customer import files** — parsed only in a worker thread (`src/lib/customers/import/parse-in-worker.ts`: heap cap, timeout, empty env, 2 at a time). Never call `readImportFile` from request or job code directly. The worker is a separate esbuild bundle (`scripts/build-import-worker.mjs`, run by `npm run build`; outside production it rebuilds on first use).
 - **File previews** — `/api/files/preview` refuses any object whose key is not under `{userId}/`. Sandbox copies of a production database trip this on every historical row; that is expected and documented in `docs/deployment-sandbox.md`. Never relax the check to quiet it — it cannot tell an account's own previous id from another account's.
 - **CSP / headers** — global policy in `next.config.ts`; changing it can break GTM, MinIO, or PDF previews—test carefully.
+
+## Payments / clearing (`src/lib/payments/`)
+
+Two different things share the word "payments" in this repo. **Stripe** is how
+InvoLoops bills its own subscribers (`src/lib/stripe.ts`). This section is the
+other one: a business's **own** clearing account, used to take money from *its*
+clients. InvoLoops never holds those funds — it creates the payment link and
+issues the document.
+
+- **Provider-agnostic by contract.** `provider.ts` defines the adapter; nothing
+  above it may branch on `provider === "grow"`. The connect form is generated
+  from `credentialFields`, the method checkboxes from `capabilities.methods`.
+  Adding a provider is a file under `providers/` plus a `live: true` in
+  `registry.ts` — the Postgres enum already holds every id, so no migration.
+- **Credentials** are AES-256-GCM at rest (`credentials-crypto.ts`, same key
+  derivation as `shaam/token-crypto.ts`). `credentialsFor()` is the only path to
+  plaintext and is `server-only`; every read a page can reach returns the masked
+  `ConnectionView`.
+- **Grow signs nothing** (`capabilities.webhookSignature: "none"`). The
+  unguessable per-connection token in the callback URL is authentication, not
+  integrity: **no amount from a callback body may ever cause a tax document.**
+  Re-read the transaction with `fetchTransaction()` and compare against the
+  expected amount first. The webhook route says this where the issuance code
+  will go.
+- **The webhook persists and acknowledges, then returns.** Grow resends up to
+  five more times without an acknowledgement, so issuance must happen out of
+  band from the persisted row, never inline in the request.
+- **Connect page:** `/settings/payments` (catalogue) → `/settings/payments/grow`
+  (wizard). It also shows whether issuing the document could even succeed
+  (`getIssuanceReadiness`) — a business that collects money and silently gets no
+  invoice will not use the feature twice.
+- Always on — there is no feature switch. Env: `PAYMENT_CREDENTIALS_ENCRYPTION_SECRET`
+  (set it before the first business connects and never change it: rows encrypted under
+  the old key stop decrypting). Per-tenant credentials live in the DB, never in env.
+- **Payment links** (`pages.ts`, `checkout.ts`, `settle.ts`): `/outbound/payment-links`
+  (seller) and public `/pay/[slug]` (client). A link is **one-time** (one client,
+  consumed by the first *successful* payment) or **reusable** (a standing price, paid
+  any number of times, never bound to a customer — enforced by a DB check).
+- **`settle.ts` is the money logic.** It finds the attempt by the id we echoed to the
+  provider, re-reads the transaction, compares against the attempt's snapshot (never the
+  live page, never the body), then consumes a one-time page with a conditional update.
+  `scripts/verify-payment-settlement.ts` covers it in CI with a fake adapter — extend it
+  when you change settlement.
+- **Public pages render bare.** The proxy sets `x-bare-page` on `/pay/*` and the root
+  footer hides itself; the page carries its own privacy / terms / accessibility links,
+  which are a legal requirement, not decoration.
+- **Payment → document** (`src/lib/outbound/payment-link-issuance.ts`). A settled payment
+  issues a חשבונית מס קבלה — a קבלה for an Osek Patur, who may not issue tax invoices —
+  as the business owner, and emails it to the payer. Started by the webhook's `after()`;
+  `/api/cron/payment-reconcile` (every 5 minutes, `docker/cron/crontab`) is the safety net.
+  **Exactly one document per payment** rests on three things — keep all three: a lease
+  (`document_claimed_at`) so the webhook and the cron never both issue; the draft id
+  saved the moment it exists, so a crash resumes on that draft; and the invoice's own
+  status deciding whether to issue, so a resume after a successful issue does not issue
+  again. `blocked` (the seller must fix it) is never auto-retried; `failed` is, on a
+  backoff. `scripts/verify-payment-issuance.ts` covers all of it — extend it when you
+  change issuance.
+- The public done page promises an emailed invoice only when no **hard** gate is shut
+  (`canPromiseInvoiceForPage`). A missing Tax Authority connection is not one: below the
+  allocation threshold no number is needed, and above it the email is queued.
 
 ## Email funnels
 
@@ -134,6 +197,10 @@ Do not duplicate the full list here—**`.env.example`** is authoritative. Group
 ## Cron and background work
 
 - Host cron calls secured routes under `src/app/api/cron/`. Shell example: `scripts/cron-funnel-emails.sh`.
+
+## Mobile app (`mobile/`)
+
+The phone app is a separate Expo project, already created. Deploy instructions: [`mobile/README.md`](./mobile/README.md). Run EAS only from `mobile/`. The project is `@ttp-go/involoops` (`e11deda7-ffae-4405-a52f-061be40ed368`). Do not run `eas init` or any EAS command from the repository root — the root is this Next.js app, and EAS will create a new Expo project named after the folder.
 
 ## Deploy (typical)
 
@@ -164,3 +231,7 @@ Do not duplicate the full list here—**`.env.example`** is authoritative. Group
 ## Local Docker (`docker-compose.yml`)
 
 - Project name **`invoices`**. Ports: app **3055** → 3000, MinIO API **9105**, pgAdmin **5051** (often localhost-only). See file header for required env vars.
+
+## In-app help agent (`src/components/shell/help-agent.tsx`)
+
+A TalkToPC voice/text agent that teaches the product (navigate, highlight, read page headings) and, through allowlisted actions, reads and changes account data for the signed-in user. The component sets `window.__involoopsHelp` in the logged-in shell and then loads `https://cdn.talktopc.com/involoops-embed.js` (skipped inside iframes). No env vars (agent and app ids are built into the embed). The app owns the route map (`src/lib/help-agent/routes.ts`) and `data-highlight` keys; the embed script lives in `talktopc/ttp-sdk-front` (`embeds/involoops.js`). Renaming a route: update the map, run `npx tsx scripts/verify-help-routes.ts`. **Actions:** the agent can also run a fixed set of MCP tools as the signed-in user via the `involoops_action` browser tool → `host.action` → `POST /api/help/action` (session cookie, no token reaches TalkToPC). Allowlist, per-tool scopes, the team capabilities a member acting-as the owner must hold (checked on both phases — the session id alone is the owner's), and the signed confirm ticket live in `src/lib/help-agent/actions.ts`; the dialog shows every signed field and names the document or customer behind an id, and a call too large to show in full, or carrying a key the tool's schema does not declare, is refused; the click guards against the LLM, not against same-origin script (the embed itself can call the route), so keep the embed trusted; every change (and every irreversible one, marked `final`) needs a click in the dialog rendered by `help-agent.tsx`. Adding a tool: add it to `HELP_ACTIONS`, run `npx tsx scripts/verify-help-actions.ts` (needs `NODE_OPTIONS="--require ./scripts/stub-server-only.cjs"`).

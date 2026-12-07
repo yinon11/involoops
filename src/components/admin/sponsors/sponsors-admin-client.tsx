@@ -44,6 +44,7 @@ import {
   type AdminSponsorLead,
   type SponsorCampaignInput,
 } from "@/actions/sponsor-admin-actions";
+import { csvCell } from "@/lib/spreadsheet-safety";
 
 const TRIGGER_HELP: Record<(typeof SPONSOR_TRIGGERS)[number], string> = {
   everyone:
@@ -192,10 +193,6 @@ function toInput(f: FormState): SponsorCampaignInput {
     startsAt: f.startsAt ? new Date(f.startsAt).toISOString() : null,
     endsAt: f.endsAt ? new Date(f.endsAt).toISOString() : null,
   };
-}
-
-function csvCell(v: string): string {
-  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
 export function SponsorsAdminClient({

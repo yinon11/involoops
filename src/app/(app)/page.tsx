@@ -36,6 +36,13 @@ import {
   formatMoney,
 } from "@/components/dashboard/primitives";
 import { HomeSendReminderButton } from "@/components/home/send-reminder-button";
+import { GetStartedCard } from "@/components/home/get-started-card";
+import {
+  getStartedSteps,
+  isGetStartedHidden,
+  markGetStartedHidden,
+} from "@/lib/dashboard/get-started";
+import { getActingCapabilities } from "@/lib/team/enforce";
 import { SponsoredOffer } from "@/components/dashboard/sponsored-offer";
 import { SponsorPreviewShowcase } from "@/components/dashboard/sponsor-preview";
 import { BannerSponsorSlot } from "@/components/shell/banner-sponsor-slot";
@@ -126,10 +133,48 @@ export default async function HomePage({
         </div>
       </header>
 
+      {/* No skeleton: for an established account this renders nothing, and a
+          placeholder that collapses on every load would make the page jump. */}
+      <Suspense fallback={null}>
+        <GetStarted userId={session.user.id} />
+      </Suspense>
+
       <Suspense fallback={<HomeSkeleton />}>
         <HomeBody sponsorPreview={sponsorPreview} range={range} />
       </Suspense>
     </div>
+  );
+}
+
+async function GetStarted({ userId }: { userId: string }) {
+  // The checklist is the owner's setup. A team member acting-as without
+  // manage_settings cannot open the business-details or Tax Authority steps
+  // (the shell hides those pages from them), so the card would only be a list
+  // of dead ends they can never clear. Mirrors `canAccessSettingsUi`.
+  const caps = await getActingCapabilities();
+  if (caps !== null && !caps.includes("manage_settings")) return null;
+
+  if (await isGetStartedHidden(userId).catch(() => false)) return null;
+
+  const [steps, dict, locale] = await Promise.all([
+    getStartedSteps(userId).catch(() => null),
+    getDictionary(),
+    getLocale(),
+  ]);
+  if (!steps) return null;
+  if (steps.every((s) => s.done)) {
+    // Remember it, so a finished account stops running the step queries on
+    // every Home load. Best effort: failing here only means checking again.
+    await markGetStartedHidden(userId).catch(() => {});
+    return null;
+  }
+
+  return (
+    <GetStartedCard
+      steps={steps}
+      labels={dict.homeDash.getStarted}
+      isRtl={localeConfig[locale].dir === "rtl"}
+    />
   );
 }
 

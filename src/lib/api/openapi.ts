@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import {
+  customerBulkDocSchema,
   customerCreateSchema,
   customerUpdateSchema,
   outboundInvoiceCreateSchema,
@@ -32,8 +33,12 @@ import {
   webhookTestDeliverySchema,
   uploadCreateSchema,
   uploadProcessSchema,
+  expensePatchSchema,
 } from "./schemas";
 import { SCOPES } from "./scopes";
+import { EXPENSE_CATEGORY_KEYS } from "@/lib/invoices/expense-category";
+import { invoiceSourceEnum } from "@/db/schema/invoices";
+import { TAX_AUTHORITY_CONNECTION_STATES } from "@/lib/shaam/connection-state";
 import { EVENT_TYPES } from "@/lib/webhooks/events";
 
 type JsonSchema = Record<string, unknown>;
@@ -123,6 +128,59 @@ const customerResponse: JsonSchema = {
     notes: nullable({ type: "string" }),
     created_at: nullable(isoDateTime),
     updated_at: nullable(isoDateTime),
+  },
+};
+
+const customerBulkResult: JsonSchema = {
+  type: "object",
+  required: ["object", "on_duplicate", "summary", "data"],
+  properties: {
+    object: { type: "string", const: "bulk_result" },
+    on_duplicate: { type: "string", enum: ["skip", "update"] },
+    summary: {
+      type: "object",
+      required: ["created", "updated", "skipped", "failed"],
+      properties: {
+        created: { type: "integer" },
+        updated: { type: "integer" },
+        skipped: { type: "integer" },
+        failed: { type: "integer" },
+      },
+    },
+    data: {
+      type: "array",
+      description: "One entry per input item, in input order.",
+      items: {
+        type: "object",
+        required: ["index", "status"],
+        properties: {
+          index: { type: "integer", description: "Position of the item in the request." },
+          status: { type: "string", enum: ["created", "updated", "skipped", "failed"] },
+          id: { ...uuid, description: "The created, updated or matched customer." },
+          matched_by: {
+            type: "string",
+            enum: ["tax_id", "email", "name", "earlier_item"],
+            description:
+              "Why an item matched an existing customer. `earlier_item`: an " +
+              "earlier item in the same request already created it.",
+          },
+          error: {
+            type: "object",
+            properties: {
+              code: { type: "string", example: "validation_failed" },
+              title: { type: "string" },
+              errors: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { path: { type: "string" }, message: { type: "string" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 };
 
@@ -291,9 +349,235 @@ const vendorResponse: JsonSchema = {
   },
 };
 
+/**
+ * `GET /invoices` rows and `GET /invoices/{id}`. The detail call is the only
+ * one that mints `preview_url`; on list rows it is always null.
+ */
+const expenseResponse: JsonSchema = {
+  type: "object",
+  required: [
+    "object",
+    "id",
+    "status",
+    "amount",
+    "source",
+    "created_at",
+    "updated_at",
+  ],
+  properties: {
+    object: { type: "string", const: "invoice" },
+    id: uuid,
+    status: {
+      type: "string",
+      enum: ["processing", "pending", "approved", "rejected"],
+    },
+    vendor_id: nullable(uuid),
+    vendor_name: nullable({ type: "string" }),
+    suggested_vendor_name: nullable({
+      type: "string",
+      description:
+        "Supplier name the extractor read when no vendor matched. Link or " +
+        "create a vendor (approve accepts `vendor_name`) to clear it.",
+    }),
+    invoice_number: nullable({ type: "string" }),
+    invoice_date: nullable(isoDate),
+    amount: decimalString,
+    currency: nullable(currencyCode),
+    vat_amount: nullable(decimalString),
+    amount_without_vat: nullable(decimalString),
+    description: nullable({ type: "string" }),
+    expense_category: nullable({
+      type: "string",
+      example: "office furniture",
+      description:
+        "Free-text label for what was purchased, written by the extraction " +
+        "LLM or set through PATCH. Null when nothing classified it — that is " +
+        "one of the things `GET /books` counts as not yet complete.",
+    }),
+    expense_category_key: nullable({
+      type: "string",
+      enum: [...EXPENSE_CATEGORY_KEYS],
+      description:
+        "`expense_category` folded into a fixed set, for grouping and icons. " +
+        "Null exactly when `expense_category` is null; a label we cannot " +
+        "place becomes `other`.",
+    }),
+    source: {
+      type: "string",
+      enum: [...invoiceSourceEnum, "unknown"],
+      description:
+        "How the document reached the account: `mobile` (phone app), `web` " +
+        "(browser upload), `email` (forwarded to the invoice inbox), `api` " +
+        "(this API, with an API key) or `issued` (the income mirror of a " +
+        "document this business issued). `unknown` on rows that predate the " +
+        "field and could not be attributed — never null.",
+    },
+    extraction_confidence: nullable({
+      type: "string",
+      description: "0.00–1.00 as a string. Null when extraction never ran.",
+    }),
+    rejection_reason: nullable({ type: "string" }),
+    file_name: nullable({ type: "string" }),
+    preview_url: nullable({
+      type: "string",
+      format: "uri",
+      description:
+        "Short-lived link to the stored file. Only on the single-invoice " +
+        "call; always null on list rows.",
+    }),
+    created_at: isoDateTime,
+    updated_at: isoDateTime,
+  },
+};
+
+const booksSummaryResponse: JsonSchema = {
+  type: "object",
+  description:
+    "How close this month's bookkeeping is to done. Every money field is in " +
+    "`currency`, the account's display currency.",
+  required: [
+    "object",
+    "currency",
+    "month",
+    "readiness_percent",
+    "documents_total",
+    "documents_complete",
+    "documents_to_go",
+    "vat_reclaimable",
+    "month_expenses",
+    "needs_review_count",
+    "capture_streak_days",
+    "capture_days",
+  ],
+  properties: {
+    object: { type: "string", const: "books_summary" },
+    currency: currencyCode,
+    month: {
+      type: "string",
+      pattern: "^\\d{4}-\\d{2}$",
+      example: "2026-10",
+      description:
+        "The month every `documents_*`, `vat_reclaimable` and " +
+        "`month_expenses` figure covers. Israel civil calendar.",
+    },
+    readiness_percent: {
+      type: "integer",
+      minimum: 0,
+      maximum: 100,
+      description:
+        "Share of this month's documents that need nothing more, floored to " +
+        "a whole percent. Reads 100 only when `documents_to_go` is 0; the " +
+        "counts are the authoritative figures.",
+    },
+    documents_total: {
+      type: "integer",
+      description:
+        "Expense documents dated in this month. Rejected ones are excluded " +
+        "— they can never become complete.",
+    },
+    documents_complete: {
+      type: "integer",
+      description:
+        "Of those, the ones that are approved and carry an expense " +
+        "category, a VAT amount, a document date and a non-zero total.",
+    },
+    documents_to_go: { type: "integer" },
+    vat_reclaimable: {
+      type: "number",
+      description:
+        "Input VAT on this month's documents after each row's VAT credit " +
+        "share (private-vehicle fuel is 66%, not 100%). Documents still " +
+        "being read are excluded.",
+    },
+    month_expenses: {
+      type: "number",
+      description:
+        "This month's expenses in any status. Not the same figure as " +
+        "`/dashboard`'s `money_out`, which counts approved rows only.",
+    },
+    needs_review_count: {
+      type: "integer",
+      description:
+        "Expense documents in ANY month still waiting on the user. Not " +
+        "month-scoped — this is the badge count, not a month figure.",
+    },
+    capture_streak_days: {
+      type: "integer",
+      description:
+        "Consecutive Israel-calendar days up to today with at least one " +
+        "capture. Today being empty does not break a streak that ran " +
+        "through yesterday.",
+    },
+    capture_days: {
+      type: "array",
+      description:
+        "The last 7 Israel days, oldest first, including days with no " +
+        "captures. The last entry is today.",
+      items: {
+        type: "object",
+        required: ["date", "count"],
+        properties: {
+          date: isoDate,
+          count: { type: "integer" },
+        },
+      },
+    },
+  },
+};
+
+const taxAuthorityConnectionResponse: JsonSchema = {
+  type: "object",
+  description:
+    "The entity's connection to the Israel Tax Authority invoice model " +
+    "(מודל חשבוניות ישראל). Read-only: authorizing and re-authorizing both " +
+    "run through gov.il in a browser and cannot be done over this API.",
+  required: ["object", "connected", "state", "environment"],
+  properties: {
+    object: { type: "string", const: "tax_authority_connection" },
+    connected: {
+      type: "boolean",
+      description:
+        "True for `connected` and `expiring_soon` — the states in which the " +
+        "entity can request allocation numbers. Check this, not `state`, to " +
+        "decide whether issuing will work.",
+    },
+    state: {
+      type: "string",
+      enum: [...TAX_AUTHORITY_CONNECTION_STATES],
+      description:
+        "`not_connected` (never authorized), `pending` (authorization " +
+        "started in the browser, not finished), `connected`, " +
+        "`expiring_soon` (refresh token lapses within 14 days), `expired`, " +
+        "`revoked`, `error`.",
+    },
+    environment: {
+      type: "string",
+      enum: ["UAT", "PROD"],
+      description:
+        "Which Tax Authority environment this deployment talks to. Sandbox " +
+        "deployments report `UAT`; the connection state is per environment.",
+    },
+    authorized_at: nullable(isoDateTime),
+    expires_at: nullable({
+      ...isoDateTime,
+      description:
+        "When the refresh token lapses — 90 days from the grant, pushed out " +
+        "by each successful refresh. Re-authorization is manual at gov.il.",
+    }),
+    days_until_expiry: nullable({
+      type: "integer",
+      description: "Whole days until `expires_at`, floored. Negative once past.",
+    }),
+    last_error_code: nullable({
+      type: "string",
+      description: "Upstream code from the last failed token exchange.",
+    }),
+  },
+};
+
 const businessEntityResponse: JsonSchema = {
   type: "object",
-  required: ["object", "id", "legal_name", "entity_type"],
+  required: ["object", "id", "legal_name", "entity_type", "tax_authority"],
   properties: {
     object: { type: "string", const: "business_entity" },
     id: uuid,
@@ -313,6 +597,9 @@ const businessEntityResponse: JsonSchema = {
     }),
     tax_year_starts_month: { type: "integer", minimum: 1, maximum: 12 },
     default_vat_inclusive: { type: "boolean" },
+    tax_authority: {
+      $ref: "#/components/schemas/TaxAuthorityConnection",
+    },
     created_at: isoDateTime,
     updated_at: isoDateTime,
   },
@@ -391,6 +678,19 @@ const limitParam = {
     "rate-limit budget per call but reduce round-trips.",
 };
 
+const expenseStatusParam = {
+  in: "query",
+  name: "status",
+  required: false,
+  schema: {
+    type: "string",
+    enum: ["processing", "pending", "approved", "rejected"],
+  },
+  description:
+    "Only invoices in this status. `pending` is the review queue the phone " +
+    "app shows. An unknown value is a 422 rather than an empty page.",
+};
+
 const searchQueryParam = {
   in: "query",
   name: "q",
@@ -426,7 +726,7 @@ const problemResponse = (description: string) => ({
 
 const standardErrors = {
   "401": problemResponse("Missing or invalid API key."),
-  "403": problemResponse("Authenticated but missing the required scope."),
+  "403": problemResponse("Authenticated but missing the required scope, or a test key (`inv_test_…`) called an endpoint that needs a live key (`live_mode_required`)."),
   "429": problemResponse("Rate limit or quota exceeded."),
   "500": problemResponse("Internal server error."),
 };
@@ -544,6 +844,8 @@ function buildBaseSpec(): Record<string, unknown> {
         Customer: customerResponse,
         CustomerCreate: fromZod(customerCreateSchema),
         CustomerUpdate: fromZod(customerUpdateSchema),
+        CustomerBulk: fromZod(customerBulkDocSchema),
+        CustomerBulkResult: customerBulkResult,
         OutboundInvoice: outboundInvoiceResponse,
         OutboundInvoiceListRow: outboundInvoiceListRow,
         OutboundInvoiceCreate: fromZod(outboundInvoiceCreateSchema),
@@ -580,7 +882,11 @@ function buildBaseSpec(): Record<string, unknown> {
         Template: templateResponse,
         TemplateUpsert: fromZod(templateUpsertSchema),
         Vendor: vendorResponse,
+        Expense: expenseResponse,
+        ExpensePatch: fromZod(expensePatchSchema),
+        BooksSummary: booksSummaryResponse,
         BusinessEntity: businessEntityResponse,
+        TaxAuthorityConnection: taxAuthorityConnectionResponse,
         AvailableScope: { type: "string", enum: [...SCOPES] },
         WebhookEventType: { type: "string", enum: [...EVENT_TYPES] },
         WebhookEndpoint: {
@@ -771,6 +1077,26 @@ function buildBaseSpec(): Record<string, unknown> {
           responses: { "200": { description: "Dashboard summary" } },
         }),
       },
+      "/books": {
+        get: op({
+          operationId: "books.get",
+          summary: "How close this month's bookkeeping is to done",
+          description:
+            "Readiness over the whole current month, reclaimable input VAT, " +
+            "what is still waiting on the user, and the capture streak. " +
+            "Computed server-side over every document in the month — do not " +
+            "page through `/invoices` to derive these, the answer would only " +
+            "cover the page you fetched.\n\n" +
+            "Distinct from `/dashboard`, which answers what the business " +
+            "earned and spent rather than what the paperwork is missing.",
+          tags: ["Expenses"],
+          scope: "invoices:read",
+          responses: {
+            "200": jsonResponse("BooksSummary"),
+            ...standardErrors,
+          },
+        }),
+      },
       "/duplicates": {
         get: op({
           operationId: "duplicates.list",
@@ -787,7 +1113,11 @@ function buildBaseSpec(): Record<string, unknown> {
           description: "Filter with status=pending for the review queue.",
           tags: ["Expenses"],
           scope: "invoices:read",
-          responses: { "200": { description: "Page of invoices" } },
+          parameters: [expenseStatusParam, cursorParam, limitParam],
+          responses: {
+            "200": pageJsonResponse("Expense"),
+            ...standardErrors,
+          },
         }),
       },
       "/invoices/{id}": {
@@ -797,21 +1127,29 @@ function buildBaseSpec(): Record<string, unknown> {
           description: "Includes a short-lived preview_url for the stored file.",
           tags: ["Expenses"],
           scope: "invoices:read",
-          parameters: [
-            { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
-          ],
-          responses: { "200": { description: "Invoice" } },
+          parameters: [idParam],
+          responses: {
+            "200": jsonResponse("Expense", "Invoice"),
+            "404": problemResponse("No such invoice on this account."),
+            ...standardErrors,
+          },
         }),
         patch: op({
           operationId: "invoices.patch",
           summary: "Correct a pending expense",
-          description: "Pending invoices only.",
+          description:
+            "Pending invoices only — anything else returns " +
+            "`409 document_immutable`. Send only the fields you are " +
+            "changing; at least one is required.",
           tags: ["Expenses"],
           scope: "invoices:write",
-          parameters: [
-            { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
-          ],
-          responses: { "200": { description: "Updated invoice" } },
+          parameters: [idParam, optionalIdempotencyKeyHeader],
+          requestBody: { schema: { $ref: "#/components/schemas/ExpensePatch" } },
+          responses: {
+            "200": jsonResponse("Expense", "Updated invoice"),
+            "404": problemResponse("No such invoice on this account."),
+            ...writeErrors,
+          },
         }),
       },
       "/invoices/{id}/approve": {
@@ -931,7 +1269,10 @@ function buildBaseSpec(): Record<string, unknown> {
             "tax-year start month. The entity is the source of truth for the " +
             "issuer block on every signed PDF and every SHAAM submission. " +
             "Configure it under Settings → Business entity in the UI; it cannot " +
-            "be created via this API.",
+            "be created via this API.\n\n" +
+            "`tax_authority` carries the entity's Tax Authority connection " +
+            "state, so a client can show whether issuing will work without " +
+            "sending the user to the web app to check.",
           tags: ["Business entity"],
           scope: "me:read",
           responses: {
@@ -973,6 +1314,31 @@ function buildBaseSpec(): Record<string, unknown> {
           requestBody: { schema: { $ref: "#/components/schemas/CustomerCreate" } },
           responses: {
             "201": jsonResponse("Customer", "Created"),
+            ...writeErrors,
+          },
+        }),
+      },
+      "/customers/bulk": {
+        post: op({
+          operationId: "customers.bulkCreate",
+          summary: "Bulk create customers",
+          description:
+            "Create up to 500 customers in one request. Each item has the " +
+            "`POST /customers` shape and is validated on its own: a bad item " +
+            "comes back `failed` with its errors and the rest still go through. " +
+            "Items are matched against existing customers by `tax_id` (spaces " +
+            "and dashes ignored), then `email`, then case-insensitive `name`; " +
+            "`on_duplicate` decides whether a match is skipped (default) or " +
+            "updated with the item's non-empty fields. Results are per item, in " +
+            "input order, with HTTP 200 whenever the envelope is valid; more " +
+            "than 500 items is a 422. Counts as one request against the rate " +
+            "limit. `Idempotency-Key` is required.",
+          tags: ["Customers"],
+          scope: "customers:write",
+          parameters: [idempotencyKeyHeader],
+          requestBody: { schema: { $ref: "#/components/schemas/CustomerBulk" } },
+          responses: {
+            "200": jsonResponse("CustomerBulkResult"),
             ...writeErrors,
           },
         }),
@@ -1240,7 +1606,9 @@ function buildBaseSpec(): Record<string, unknown> {
           summary: "Issue (sign) a draft",
           description:
             "Signs the document, archives the canonical JSON + PDF, and submits to SHAAM " +
-            "where applicable. Idempotency-Key required. The gapless number was already " +
+            "where applicable. When the customer is set to auto-send, the issued PDF is " +
+            "emailed (or queued while a SHAAM allocation is pending); `auto_send` on the " +
+            "response says which. Idempotency-Key required. The gapless number was already " +
             "allocated at draft creation.",
           tags: ["Outbound invoices"],
           scope: "outbound:issue",

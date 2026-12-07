@@ -1,5 +1,7 @@
 "use server";
 
+import { headers } from "next/headers";
+
 /*
  * Outbound invoice writes — UI-facing server actions.
  *
@@ -85,7 +87,12 @@ export async function getConversionSourcePrefill(sourceId: string) {
 
 export async function createOutboundInvoice(data: CreateOutboundInput) {
   const caller = await requireCaller("manage_outbound");
-  const row = await createOutboundInvoiceOp(caller, data);
+  // Set here, never taken from the client's payload.
+  const userAgent = (await headers()).get("user-agent");
+  const row = await createOutboundInvoiceOp(caller, {
+    ...data,
+    origin: { via: "web", userAgent },
+  });
   revalidatePath("/outbound");
   return row;
 }

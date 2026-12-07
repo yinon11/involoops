@@ -12,21 +12,41 @@ A [Model Context Protocol](https://modelcontextprotocol.io/) server that exposes
 
 The server URL is `https://involoops.com/api/mcp` (on another host, `https://<host>/api/mcp`).
 
+The same demo as the home page, with Claude or ChatGPT and English or Hebrew, is on the developers page at [https://involoops.com/developers#mcp-videos](https://involoops.com/developers#mcp-videos).
+
 ### Sign in (OAuth)
 
-Claude and other MCP clients that speak OAuth connect by URL and sign in. Do not put an API key in that config.
+Claude connects by URL and signs in. Do not put an API key in that config. Claude Code uses the same URL and opens a browser on its own.
 
-1. Add `https://involoops.com/api/mcp`.
-2. Sign in with the InvoLoops account when the client opens the browser.
-3. Allow the requested scopes on the consent screen.
+#### Claude Desktop
 
-Hosted Claude (claude.ai, Claude Desktop, mobile, Cowork) uses the redirect `https://claude.ai/api/mcp/auth_callback`. Claude Code uses an RFC 8252 loopback redirect: `http://localhost[:port]/callback` or `http://127.0.0.1[:port]/callback`.
+1. Open **Customize → Connectors**. If InvoLoops is already in the list, click **Connect**.
 
-OAuth is on only when the issuer (`AUTH_URL` or `NEXTAUTH_URL`), `AUTH_SECRET`, `ANTHROPIC_MCP_CLIENT_ID`, and an `ANTHROPIC_MCP_CLIENT_SECRET` of at least 32 characters are set. Until then the route accepts API keys only, and the protected-resource metadata lists no authorization server.
+   ![Customize, Connectors, with InvoLoops and a Connect button](../../public/guide/mcp-claude/01-connectors.png)
+
+2. If it is not listed, click **Add → Add custom connector**.
+
+   ![Add menu, Add custom connector](../../public/guide/mcp-claude/02-add-custom.png)
+
+3. Name it InvoLoops. Set the address to `https://involoops.com/api/mcp`. Click **Continue**.
+
+   ![Name Involoops and the MCP address](../../public/guide/mcp-claude/03-url.png)
+
+4. Leave **Sign in now** selected. Leave **Register automatically** selected. Do not add a request header. Click **Add**.
+
+   ![Sign in now, register automatically, no request headers](../../public/guide/mcp-claude/04-sign-in.png)
+
+5. When the browser opens, sign in with the InvoLoops account and allow the requested scopes on the consent screen.
+
+On that same screen, **No sign-in** is the API-key path, described below.
+
+Hosted Claude (claude.ai, Claude Desktop, mobile, Cowork) uses the redirect `https://claude.ai/api/mcp/auth_callback`. Claude Code uses an RFC 8252 loopback redirect: `http://localhost[:port]/callback` or `http://127.0.0.1[:port]/callback`. ChatGPT uses `https://chatgpt.com/connector_platform_oauth_redirect`, or `https://chatgpt.com/connector/oauth/<callback id>`.
+
+OAuth is on only when the issuer (`AUTH_URL` or `NEXTAUTH_URL`), `AUTH_SECRET`, `ANTHROPIC_MCP_CLIENT_ID`, and an `ANTHROPIC_MCP_CLIENT_SECRET` of at least 32 characters are set, and `OAUTH_JWKS` is a private signing keyset. Without that keyset the process refuses to boot. While the switch is off, the route accepts API keys only, and the protected-resource metadata lists no authorization server.
 
 ### API key
 
-A custom connector or `mcp.json` can still send `Authorization: Bearer <api key>`. Create the key in **Settings → API Keys** with the scopes the tools need. The header value is the word `Bearer`, one space, and the key (`inv_live_…` or `inv_test_…`), once.
+A custom connector or `mcp.json` can still send `Authorization: Bearer <api key>`. In Claude that is **No sign-in**, then one request header: name `Authorization`, value the word `Bearer`, one space, and the key (`inv_live_…` or `inv_test_…`), once. Create the key in **Settings → API Keys** with the scopes the tools need.
 
 ### Cursor (`mcp.json`)
 
@@ -94,6 +114,7 @@ Insights are **heuristics**, not budgets — they compare a rolling window to th
 | `get_business_entity` | `me:read` | Issuing entity |
 | `list_customers` / `get_customer` | `customers:read` | Optional `q`, `limit` |
 | `create_customer` / `update_customer` | `customers:write` | |
+| `bulk_create_customers` | `customers:write` | Up to 500 customers in one call (same rules as `POST /v1/customers/bulk`): `customers[]` in the `create_customer` shape, `on_duplicate` `skip` (default) or `update`. Returns per-item `created` / `updated` / `skipped` / `failed` in input order. Unlike REST, the MCP input schema is checked for the whole call up front, so one malformed item rejects the call. Use it instead of looping `create_customer`. |
 | `list_vendors` | `vendors:read` | Optional `q`, `is_income_source` |
 | `list_invoice_templates` | `templates:read` | |
 | `list_outbound_invoices` / `get_outbound_invoice` | `outbound:read` | |
@@ -119,9 +140,9 @@ To reverse an issued invoice, call `issue_outbound_credit_note` with `amount` an
 ## Auth & security
 
 - Bearer API keys (`inv_live_` / `inv_test_`) still work. Session cookies are ignored on `/api/mcp`.
-- OAuth 2.0 authorization-code + PKCE (S256) is a second path for the Claude connector, enabled when `ANTHROPIC_MCP_CLIENT_ID` and `ANTHROPIC_MCP_CLIENT_SECRET` are set. The pre-registered client `involoops-claude` stays confidential (`client_secret_post` / `client_secret_basic`).
-- Dynamic client registration is `POST /oauth/reg` with `Content-Type: application/json`. Discovery publishes `registration_endpoint`. Public clients use `token_endpoint_auth_method: none` and must send PKCE. Their refresh tokens rotate on every use. Allowed redirect URIs are `https://claude.ai/api/mcp/auth_callback` and `http://localhost[:port]/callback` or `http://127.0.0.1[:port]/callback`.
-- The token endpoint stays `application/x-www-form-urlencoded`. Hosted Claude's redirect URI is `https://claude.ai/api/mcp/auth_callback`.
+- OAuth 2.0 authorization-code + PKCE (S256) is a second path for the Claude connector. It is on only when the issuer (`AUTH_URL` or `NEXTAUTH_URL`), `AUTH_SECRET`, `ANTHROPIC_MCP_CLIENT_ID`, and an `ANTHROPIC_MCP_CLIENT_SECRET` of at least 32 characters are set, and `OAUTH_JWKS` is a private signing keyset (a missing keyset refuses to boot). The pre-registered client id is `ANTHROPIC_MCP_CLIENT_ID` and stays confidential (`client_secret_post` / `client_secret_basic`).
+- Dynamic client registration is `POST /oauth/reg` with `Content-Type: application/json`. Discovery publishes `registration_endpoint`. Public clients use `token_endpoint_auth_method: none` and must send PKCE. Their refresh tokens rotate on every use. Allowed redirect URIs are `https://claude.ai/api/mcp/auth_callback`, `https://chatgpt.com/connector_platform_oauth_redirect` (and `https://chatgpt.com/connector/oauth/<callback id>`), and `http://localhost[:port]/callback` or `http://127.0.0.1[:port]/callback`.
+- The token endpoint stays `application/x-www-form-urlencoded`. Hosted Claude's redirect URI is `https://claude.ai/api/mcp/auth_callback`. ChatGPT's is `https://chatgpt.com/connector_platform_oauth_redirect`.
 - Access tokens last one hour. Refresh tokens (scope `offline_access`) last 30 days. A request for `offline_access` is treated as `prompt=consent`, so the account holder sees the consent screen before a refresh token is issued.
 - Rate limits and auth-failure brakes for API keys are unchanged (`authenticateApiKey`).
 - Per-tool scope checks are deny-by-default for both paths.

@@ -76,6 +76,10 @@ export const auditEventTypeEnum = pgEnum("audit_event_type", [
   // the Use of Cash. The document is still issued; this is the record
   // of which transactions went out that way.
   "CASH_CEILING_EXCEEDED",
+  // A payment through a payment link caused this document. Payload names the
+  // provider transaction and the link, so "this receipt exists because this
+  // payment happened" is in the hash chain, not only in an editable row.
+  "PAYMENT_LINK_DOCUMENT_ISSUED",
 ]);
 
 const documentAuditLogTable = pgTable(

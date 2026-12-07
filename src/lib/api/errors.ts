@@ -12,6 +12,7 @@ export type ApiErrorCode =
   | "invalid_key"
   | "expired_key"
   | "missing_scope"
+  | "live_mode_required"
   | "ita_approval_required"
   | "ip_not_allowed"
   | "tenant_mismatch"
@@ -22,6 +23,7 @@ export type ApiErrorCode =
   | "cannot_void_document_type"
   | "idempotency_replay_mismatch"
   | "unsupported_media_type"
+  | "payload_too_large"
   | "validation_failed"
   | "currency_mismatch"
   | "shaam_rejected"
@@ -122,6 +124,16 @@ export const apiErrors = {
       title: "Insufficient API key scope",
       detail: `Required: ${required.join(", ")}. Have: ${have.join(", ") || "(none)"}.`,
     }),
+  liveModeRequired: () =>
+    new ApiError({
+      code: "live_mode_required",
+      status: 403,
+      title: "This call needs a live API key",
+      detail:
+        "Test keys (inv_test_…) cannot issue, send, void, credit or mark paid a document, " +
+        "or email a customer: test keys act on your real records, and these steps cannot be undone. " +
+        "Use a live key (inv_live_…) for this call.",
+    }),
   notFound: (resource = "Resource") =>
     new ApiError({
       code: "not_found",
@@ -133,6 +145,13 @@ export const apiErrors = {
       code: "malformed_json",
       status: 400,
       title: "Body is not valid JSON",
+    }),
+  payloadTooLarge: (maxBytes: number) =>
+    new ApiError({
+      code: "payload_too_large",
+      status: 413,
+      title: "Request body is too large",
+      detail: `Bodies are limited to ${maxBytes} bytes.`,
     }),
   unsupportedMediaType: () =>
     new ApiError({

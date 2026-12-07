@@ -16,7 +16,16 @@ export interface RenderedEmail {
 
 let _sesClient: SESv2Client | null = null;
 
+/**
+ * `OUTBOUND_EMAIL=off` stops this deployment sending any mail at all. The
+ * sandbox stack sets it in its compose file.
+ */
+export function outboundEmailOff(): boolean {
+  return process.env.OUTBOUND_EMAIL?.trim().toLowerCase() === "off";
+}
+
 export function getSesClient(): SESv2Client | null {
+  if (outboundEmailOff()) return null;
   if (_sesClient) return _sesClient;
   const region = process.env.SES_AWS_REGION;
   const accessKeyId = process.env.SES_ACCESS_KEY_ID;

@@ -42,6 +42,36 @@
 
 ### `GET /business-entity`
 - Scopes: `me:read`. Returns the calling user's entity (one per user today).
+- The response includes `tax_authority`, the entity's connection to the Israel Tax Authority invoice model, so a client can show whether issuing will work without sending the user to the web app to check:
+
+```json
+{
+  "object": "business_entity",
+  "legal_name": "…",
+  "tax_authority": {
+    "object": "tax_authority_connection",
+    "connected": true,
+    "state": "connected",
+    "environment": "PROD",
+    "authorized_at": "2026-08-02T09:14:00.000Z",
+    "expires_at": "2026-10-31T09:14:00.000Z",
+    "days_until_expiry": 12,
+    "last_error_code": null
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `connected` | True for `connected` and `expiring_soon` — the states in which the entity can request allocation numbers. Branch on this, not on `state`. |
+| `state` | `not_connected` (never authorized), `pending` (authorization started in the browser, never finished), `connected`, `expiring_soon` (refresh token lapses within 14 days — the same window the onboarding UI uses), `expired`, `revoked`, `error`. |
+| `environment` | `UAT` or `PROD`, from `SHAAM_ENV`. The connection is per environment, so a sandbox deployment reports its own. |
+| `expires_at` | When the refresh token lapses: 90 days from the grant, pushed out by each successful refresh. |
+| `last_error_code` | Upstream code from the last failed token exchange. For support, not for display. |
+
+Read-only. Authorizing and re-authorizing both run through gov.il's "הרשאה לפעולות דיגיטליות" flow in a browser and cannot be driven over this API — a client in the `expired` / `revoked` / `not_connected` states should link the user to Settings → ITA integration.
+
+An `ACTIVE` row whose refresh token has already lapsed reports `expired`: `shaam-expire-scan` only flips the status once a day, and the dates are the truth in between. Implementation: `src/lib/shaam/connection-state.ts`.
 
 ---
 
@@ -137,6 +167,14 @@
 - Body: `{ name, email?, phone?, address?, tax_id?, notes? }`.
 - Unique on `(user_id, name)` — duplicates return `409 conflict` with the existing id.
 
+### `POST /customers/bulk`
+- Scopes: `customers:write`. Idempotency: `req`. Counts as **one** request against the rate limit.
+- Body: `{ customers: [ { name, email?, phone?, address?, tax_id?, notes? }, … ], on_duplicate?: "skip" | "update" }` — 1 to **500** items; 501+ is `422 validation_failed`.
+- Each item is validated like `POST /customers`, on its own: a bad item is `failed` with its `errors`, the rest still go through.
+- Duplicates are matched against the account's customers, and against earlier items in the same request, by `tax_id` (spaces, dashes and dots ignored), else `email` (case-insensitive), else `name` (trimmed, case-insensitive). First match wins; never across accounts.
+- `on_duplicate: "skip"` (default) leaves the existing customer unchanged. `"update"` overwrites its fields with the item's **non-empty** values; omitted or empty fields never blank existing data.
+- Response `200`: `{ object: "bulk_result", on_duplicate, summary: { created, updated, skipped, failed }, data: [ { index, status: "created" | "updated" | "skipped" | "failed", id?, matched_by?, error? } ] }`, one entry per item in input order. `matched_by` is `tax_id`, `email`, `name`, or `earlier_item`.
+
 ### `GET / PATCH / DELETE /customers/{id}`
 - Standard CRUD. `DELETE` blocks if the customer is referenced by any outbound invoice (return `409 in_use`); use soft-delete or merge.
 
@@ -151,6 +189,59 @@
 
 ---
 
+## Books summary
+
+### `GET /books`
+- Scopes: `invoices:read`.
+- How close this month's bookkeeping is to done. Separate from `/dashboard` on purpose: that endpoint answers what the business earned and spent, this one answers what the paperwork is still missing.
+- Do **not** derive these by paging `/invoices` — the answer would only cover the rows you fetched.
+
+```json
+{
+  "object": "books_summary",
+  "currency": "ILS",
+  "month": "2026-10",
+  "readiness_percent": 72,
+  "documents_total": 18,
+  "documents_complete": 13,
+  "documents_to_go": 5,
+  "vat_reclaimable": 1284.6,
+  "month_expenses": 9420.5,
+  "needs_review_count": 7,
+  "capture_streak_days": 4,
+  "capture_days": [
+    { "date": "2026-10-13", "count": 0 },
+    { "date": "2026-10-14", "count": 2 },
+    { "date": "2026-10-15", "count": 1 },
+    { "date": "2026-10-16", "count": 1 },
+    { "date": "2026-10-17", "count": 3 },
+    { "date": "2026-10-18", "count": 1 },
+    { "date": "2026-10-19", "count": 0 }
+  ]
+}
+```
+
+Definitions — all of them deliberate, because this endpoint replaces a client-side pass that had to approximate:
+
+| Field | Definition |
+|---|---|
+| scope | The expense side only: `type = expense`, excluding the mirror rows of documents this business issued. Income has no input VAT to reclaim and no category to fill in. |
+| `month` | Israel civil calendar. A document falls in it by its own date, falling back to its capture date when the extractor never found one. |
+| `documents_total` | Documents in the month, **rejected ones excluded** — a rejected row can never become complete, so counting it would cap readiness below 100% for the rest of the month. |
+| `documents_complete` | Approved, with an `expense_category`, a `vat_amount` (zero is a value), a document date, and a total above zero. |
+| `readiness_percent` | `documents_complete / documents_total`, floored to a whole percent, 0 when the month is empty. Reads 100 only when `documents_to_go` is 0. Trust the counts over the percentage. |
+| `vat_reclaimable` | Sum of `vat_amount × vat_credit_percent` over the month, converted to `currency`. Documents still being read (`status = processing`) are excluded. Partial-credit categories such as private-vehicle fuel sit at 66%, so this is lower than a plain sum of VAT. |
+| `month_expenses` | The month's expenses in **any** status. `/dashboard`'s `money_out` counts approved rows only — the two figures are both correct and not interchangeable. |
+| `needs_review_count` | Documents in **any** month that are neither processing nor rejected and not complete. This is a badge count, not a month figure. |
+| `capture_streak_days` | Consecutive Israel-calendar days up to today with at least one capture. Today being empty does not break a streak that ran through yesterday. Income uploads count; issued-document mirrors do not. |
+| `capture_days` | The last 7 Israel days, oldest first, zero-filled. The last entry is today. |
+
+Calendar days are Israel civil days throughout (`src/lib/datetime/today.ts`). A UTC boundary would put anything captured between midnight and 02:00/03:00 local on the previous day, which for a streak means breaking it on exactly the night someone stayed up to do their bookkeeping.
+
+Implementation: `src/lib/invoices/books.ts`.
+
+---
+
 ## Inbound invoices (expenses)
 
 ### `GET /invoices`
@@ -160,6 +251,37 @@
 
 ### `GET /invoices/{id}`, `PATCH /invoices/{id}`, `DELETE /invoices/{id}`
 - Scopes: `invoices:read` / `invoices:write`.
+- `PATCH` accepts `vendor_name`, `invoice_number`, `invoice_date`, `amount`, `currency`, `vat_amount`, `amount_without_vat`, `description`, `expense_category` — at least one. Pending invoices only; anything else is `409 document_immutable`.
+
+#### Expense category
+
+The invoice record carries two fields for what was bought:
+
+| Field | Type | Notes |
+|---|---|---|
+| `expense_category` | `string \| null` | The stored label, verbatim. Free text (max 64 chars) because the extraction LLM writes things like `computer` or `office furniture` here and the depreciation schedule prints them as-is. `null` when nothing classified the row. |
+| `expense_category_key` | `"office" \| "vehicle" \| "software" \| "meals" \| "utilities" \| "professional" \| "marketing" \| "equipment" \| "other" \| null` | `expense_category` folded into a fixed set, for grouping, filtering and icons. `null` exactly when `expense_category` is `null`; a label we cannot place becomes `other`. |
+
+`PATCH` writes `expense_category`. Send one of the nine keys and it round-trips: the label is stored verbatim and folds back to that same key, so a client whose picker *is* the fixed set can treat `expense_category` as the enum and ignore the free-text case. Send `null` or `""` to clear it.
+
+The fold lives in `src/lib/invoices/expense-category.ts` and reads the stored label only — never the vendor or description — so "has a category" stays a fact about the row rather than a guess. That is what `GET /books` counts when it decides a document is complete.
+
+#### Source
+
+`source` says how the document reached the account. Always present, never null:
+
+| Value | Written by |
+|---|---|
+| `mobile` | The phone app — an upload job authenticated with a device access token. |
+| `web` | A browser upload (`/api/upload/process`, or the `processUploadedFile` action). |
+| `email` | The Gmail intake: the user forwarded the invoice to their inbox address. |
+| `api` | This API — `POST /uploads` + `/process` with an API key. |
+| `issued` | The income mirror of a document this business issued itself. |
+| `unknown` | Rows that predate the column and could not be attributed. |
+
+Splitting a multi-invoice PDF gives the children the parent's source: they are the same document that arrived the same way.
+
+Migration `0062_invoice_source` backfills what it can prove — `email` from `inbound_email_log.invoice_ids`, `mobile` / `api` from `upload_jobs` (a device session cannot be stored in `api_key_id`, so NULL there means the phone), `issued` from `outbound_invoice_id`. Everything else stays `unknown` rather than being defaulted to `web`, because an unprovable default is the guess this field exists to remove.
 
 ### `POST /invoices/{id}/approve` and `/reject`
 - Scopes: `invoices:write`. Idempotency: `req`.

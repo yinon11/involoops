@@ -75,6 +75,7 @@ export default async function CreatorTemplatePage() {
                 id: defaultTemplate.id,
                 name: defaultTemplate.name,
                 designId: defaultTemplate.designId,
+                fontId: defaultTemplate.fontId,
                 accentColor: defaultTemplate.accentColor,
                 logoUrl: defaultTemplate.logoUrl,
                 logoPreviewUrl,

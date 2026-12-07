@@ -1,0 +1,11 @@
+שם,מייל,ח.פ
+,noname@example.com,
+Bad Email,not-an-email,
+Bad Tax,badtax@example.com,123456789
+Short Tax,short@example.com,12345
+Dup By Tax A,a@example.com,000000018
+Dup By Tax B,b@example.com,000-000-018
+Dup By Email,A@Example.com,
+dup by tax a,,
+,,
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,,

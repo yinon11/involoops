@@ -68,7 +68,8 @@ interface Props {
     attachByDefault: boolean;
     expired: boolean;
   } | null;
-  onSent: () => void;
+  /** Set when an email actually went out. Omitted when the send was only queued. */
+  onSent: (handedKind?: "original" | "copy") => void;
 }
 
 const GATE_STATES: ReadonlySet<ShaamGate> = new Set([
@@ -157,7 +158,7 @@ export function SendInvoiceModal({
           dict.outbound.sendModal.sentSuccess.replace("{email}", to),
         );
         onOpenChange(false);
-        onSent();
+        onSent(result.handedKind);
         return;
       }
       // Gated rejection — refresh the warning state and tell the user.

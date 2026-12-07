@@ -14,6 +14,22 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { impersonateUserAction } from "@/actions/admin-impersonate-actions";
+import { setUserExcludeFromStatsAction } from "@/actions/admin-stats-exclusion-actions";
+import {
+  setUserEmailAbroadAction,
+  setUserIssuingTierAction,
+} from "@/actions/admin-email-abroad-actions";
+import {
+  REQUESTED_ISSUING_TIERS,
+  type IssuingTierId,
+} from "@/lib/outbound/issuing-tiers";
+
+const TIER_LABELS: Record<IssuingTierId, string> = {
+  auto: "Limit: auto (10/30)",
+  trusted: "Limit: 100/day",
+  verified: "Limit: 300/day",
+  high_volume: "Limit: 1,000/day",
+};
 import type { AdminAnalyticsUserRow } from "@/actions/admin-analytics-actions";
 
 type SortKey =
@@ -73,6 +89,57 @@ export function UserAnalyticsTable({ rows, currentAdminId }: Props) {
     string | null
   >(null);
   const [, startImpersonation] = useTransition();
+  const [pendingExclusionId, setPendingExclusionId] = useState<string | null>(
+    null,
+  );
+  const [, startExclusion] = useTransition();
+  const [pendingAbroadId, setPendingAbroadId] = useState<string | null>(null);
+  const [, startAbroad] = useTransition();
+
+  const handleToggleAbroad = (target: AdminAnalyticsUserRow) => {
+    const allow = !target.emailAbroad;
+    if (
+      allow &&
+      !window.confirm(`Let ${target.email} send email from outside Israel?`)
+    ) {
+      return;
+    }
+    setPendingAbroadId(target.id);
+    startAbroad(async () => {
+      const result = await setUserEmailAbroadAction(target.id, allow);
+      if (result.error) window.alert(`Update failed: ${result.error}`);
+      setPendingAbroadId(null);
+    });
+  };
+
+  const [pendingVolumeId, setPendingVolumeId] = useState<string | null>(null);
+  const [, startVolume] = useTransition();
+
+  const handleSetTier = (target: AdminAnalyticsUserRow, tier: IssuingTierId) => {
+    if (tier === target.issuingTier) return;
+    const label = TIER_LABELS[tier];
+    if (!window.confirm(`Set the daily document limit for ${target.email} to ${label}?`)) {
+      return;
+    }
+    setPendingVolumeId(target.id);
+    startVolume(async () => {
+      const result = await setUserIssuingTierAction(target.id, tier);
+      if (result.error) window.alert(`Update failed: ${result.error}`);
+      setPendingVolumeId(null);
+    });
+  };
+
+  const handleToggleExclusion = (target: AdminAnalyticsUserRow) => {
+    setPendingExclusionId(target.id);
+    startExclusion(async () => {
+      const result = await setUserExcludeFromStatsAction(
+        target.id,
+        !target.excludeFromStats,
+      );
+      if (result.error) window.alert(`Update failed: ${result.error}`);
+      setPendingExclusionId(null);
+    });
+  };
 
   const handleImpersonate = (target: AdminAnalyticsUserRow) => {
     const label = target.email ?? target.name ?? "this user";
@@ -233,7 +300,7 @@ export function UserAnalyticsTable({ rows, currentAdminId }: Props) {
                 </SortButton>
               </TableHead>
               <TableHead className="w-[1%] whitespace-nowrap text-end">
-                <span className="sr-only">Impersonate</span>
+                <span className="sr-only">Actions</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -260,12 +327,37 @@ export function UserAnalyticsTable({ rows, currentAdminId }: Props) {
                     <TableCell className="max-w-[260px]">
                       <div className="flex flex-col">
                         <span className="flex items-center gap-2 font-medium">
-                          <span className="truncate">
-                            {u.name ?? u.email}
-                          </span>
+                          <span className="truncate">{u.name ?? u.email}</span>
                           {u.isAdmin && (
                             <Badge variant="secondary" className="shrink-0">
                               admin
+                            </Badge>
+                          )}
+                          {u.emailAbroad && (
+                            <Badge
+                              variant="outline"
+                              className="shrink-0"
+                              title="May send email from outside Israel"
+                            >
+                              email abroad
+                            </Badge>
+                          )}
+                          {u.issuingTier !== "auto" && (
+                            <Badge
+                              variant="outline"
+                              className="shrink-0"
+                              title="Daily document limit raised on request"
+                            >
+                              {TIER_LABELS[u.issuingTier]}
+                            </Badge>
+                          )}
+                          {u.excludeFromStats && (
+                            <Badge
+                              variant="outline"
+                              className="shrink-0"
+                              title="Left out of the stats on this page"
+                            >
+                              internal
                             </Badge>
                           )}
                         </span>
@@ -350,22 +442,78 @@ export function UserAnalyticsTable({ rows, currentAdminId }: Props) {
                       {formatDate(u.createdAt)}
                     </TableCell>
                     <TableCell className="text-end">
-                      {u.id !== currentAdminId && (
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-7 gap-1 px-2 text-xs"
-                          disabled={pendingImpersonationId !== null}
-                          onClick={() => handleImpersonate(u)}
-                          title={`Sign in as ${u.email}`}
+                          className="h-7 px-2 text-xs"
+                          disabled={pendingExclusionId !== null}
+                          onClick={() => handleToggleExclusion(u)}
+                          title={
+                            u.excludeFromStats
+                              ? "Count this account in stats again"
+                              : "Leave this account out of stats (ours or a test account)"
+                          }
                         >
-                          <LogIn className="h-3 w-3" />
-                          {pendingImpersonationId === u.id
-                            ? "Signing in…"
-                            : "Impersonate"}
+                          {pendingExclusionId === u.id
+                            ? "Saving…"
+                            : u.excludeFromStats
+                              ? "Count in stats"
+                              : "Exclude from stats"}
                         </Button>
-                      )}
+                        {!u.isAdmin && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={pendingAbroadId !== null}
+                            onClick={() => handleToggleAbroad(u)}
+                            title="Sending email from outside Israel (administrators always can)"
+                          >
+                            {pendingAbroadId === u.id
+                              ? "Saving…"
+                              : u.emailAbroad
+                                ? "Block email abroad"
+                                : "Allow email abroad"}
+                          </Button>
+                        )}
+                        {!u.isAdmin && (
+                          <select
+                            aria-label={`Daily document limit for ${u.email}`}
+                            className="h-7 rounded-md border border-border bg-background px-1 text-xs"
+                            disabled={pendingVolumeId !== null}
+                            value={u.issuingTier}
+                            onChange={(e) =>
+                              handleSetTier(u, e.target.value as IssuingTierId)
+                            }
+                            title="Daily document limit: auto is 10 in the first week, then 30. Higher tiers on request. Administrators always have 1,000."
+                          >
+                            {(["auto", ...REQUESTED_ISSUING_TIERS.map((t) => t.id)] as IssuingTierId[]).map((id) => (
+                              <option key={id} value={id}>
+                                {pendingVolumeId === u.id ? "Saving…" : TIER_LABELS[id]}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {u.id !== currentAdminId && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs"
+                            disabled={pendingImpersonationId !== null}
+                            onClick={() => handleImpersonate(u)}
+                            title={`Sign in as ${u.email}`}
+                          >
+                            <LogIn className="h-3 w-3" />
+                            {pendingImpersonationId === u.id
+                              ? "Signing in…"
+                              : "Impersonate"}
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -397,4 +545,3 @@ function SortButton({
     </Button>
   );
 }
-

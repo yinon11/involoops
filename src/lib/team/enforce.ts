@@ -15,9 +15,23 @@ export function canAccessSettingsUi(
   actingAsCapabilities: string[] | null | undefined,
   originator?: { id: string } | null,
 ): boolean {
+  return sessionCapsAllow(actingAsCapabilities, originator, "manage_settings");
+}
+
+/**
+ * {@link hasCap} for code that already holds the session's capability array
+ * (the app layout, deciding what the shell shows). Same rules: `null` is full
+ * access, and a malformed `[]` with no `originator` is treated as full access.
+ * Does not know about platform admins — callers OR in `isAdmin` themselves.
+ */
+export function sessionCapsAllow(
+  actingAsCapabilities: string[] | null | undefined,
+  originator: { id: string } | null | undefined,
+  ...codes: Capability[]
+): boolean {
   if (actingAsCapabilities == null) return true;
   if (originator == null && actingAsCapabilities.length === 0) return true;
-  return actingAsCapabilities.includes("manage_settings");
+  return codes.every((c) => actingAsCapabilities.includes(c));
 }
 
 /**

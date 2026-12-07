@@ -29,6 +29,9 @@ import { and, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businessEntities, customers, outboundInvoices, users } from "@/db/schema";
 import { startOfIsraelDay } from "@/lib/datetime/today";
+import { getUserFeatures } from "@/lib/features/has-feature";
+import { REQUESTED_ISSUING_TIERS } from "./issuing-tiers";
+import { RAISE_LIMIT_CONTACT_EMAIL } from "./daily-limit-contact";
 
 /**
  * Product-wide default, applied whenever an account has not set its own
@@ -130,5 +133,108 @@ export async function assertOutboundCustomerDailyLimitTx(
   const issuedToday = row?.issued ?? 0;
   if (issuedToday >= limit) {
     throw new OutboundCustomerDailyLimitError(limit, issuedToday);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Account-wide daily cap
+// ---------------------------------------------------------------------------
+
+/**
+ * Documents one business may issue in one Israel calendar day, across every
+ * customer, document type and channel (web, API, MCP, payment links).
+ *
+ * The per-customer cap above never sees a script that spreads documents over
+ * many customers, or issues with no customer at all: in December 2026 a
+ * three-day-old account issued 483 receipts through the API that way. This
+ * one does.
+ *
+ * Two automatic levels, by the age of the business OWNER's account:
+ *   - new (younger than `NEW_ACCOUNT_DAYS`): `NEW_ACCOUNT_MAX_..._PER_DAY`
+ *   - established: `DEFAULT_MAX_..._PER_DAY`
+ * Anything above that is on request only: an admin picks one of
+ * `REQUESTED_ISSUING_TIERS` (100, 300 or 1,000) in Admin > Users.
+ */
+export const NEW_ACCOUNT_DAYS = 7;
+export const NEW_ACCOUNT_MAX_OUTBOUND_DOCS_PER_DAY = 10;
+export const DEFAULT_MAX_OUTBOUND_DOCS_PER_ACCOUNT_PER_DAY = 30;
+
+
+export class OutboundAccountDailyLimitError extends Error {
+  readonly limit: number;
+  readonly issuedToday: number;
+
+  constructor(limit: number, issuedToday: number) {
+    super(
+      `Daily document limit reached: this account has issued ${issuedToday} of ${limit} documents today. ` +
+        `The limit resets at midnight (Israel time). To issue more per day, ask us to raise it at ${RAISE_LIMIT_CONTACT_EMAIL}.`,
+    );
+    this.name = "OutboundAccountDailyLimitError";
+    this.limit = limit;
+    this.issuedToday = issuedToday;
+  }
+}
+
+/** The account-wide cap for a business entity, from its OWNER's age and grants. */
+export async function resolveOutboundAccountDailyLimit(
+  businessEntityId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({
+      ownerUserId: businessEntities.ownerUserId,
+      ownerCreatedAt: users.createdAt,
+    })
+    .from(businessEntities)
+    .innerJoin(users, eq(users.id, businessEntities.ownerUserId))
+    .where(eq(businessEntities.id, businessEntityId))
+    .limit(1);
+  if (!row) return NEW_ACCOUNT_MAX_OUTBOUND_DOCS_PER_DAY;
+  const features = await getUserFeatures(row.ownerUserId);
+  const granted = REQUESTED_ISSUING_TIERS.filter((t) => features.has(t.feature));
+  if (granted.length > 0) {
+    return Math.max(...granted.map((t) => t.perDay));
+  }
+  const ageMs = row.ownerCreatedAt
+    ? Date.now() - row.ownerCreatedAt.getTime()
+    : Number.POSITIVE_INFINITY;
+  return ageMs < NEW_ACCOUNT_DAYS * 86_400_000
+    ? NEW_ACCOUNT_MAX_OUTBOUND_DOCS_PER_DAY
+    : DEFAULT_MAX_OUTBOUND_DOCS_PER_ACCOUNT_PER_DAY;
+}
+
+/**
+ * Throw `OutboundAccountDailyLimitError` if issuing one more document for
+ * this business today would exceed `limit`.
+ *
+ * MUST be called inside the transaction that allocates the fiscal number,
+ * before allocation, so a refusal burns no number. A transaction-scoped
+ * advisory lock per business serialises the count-then-allocate, so parallel
+ * API calls cannot all read 49 and all proceed. Counts spent numbers, like
+ * the per-customer cap.
+ */
+export async function assertOutboundAccountDailyLimitTx(
+  tx: Tx,
+  params: { businessEntityId: string; limit: number },
+): Promise<void> {
+  const { businessEntityId, limit } = params;
+
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`outbound-account-cap:${businessEntityId}`}, 0))`,
+  );
+
+  const [row] = await tx
+    .select({ issued: count() })
+    .from(outboundInvoices)
+    .where(
+      and(
+        eq(outboundInvoices.businessEntityId, businessEntityId),
+        gte(outboundInvoices.issuedAt, startOfIsraelDay()),
+        isNull(outboundInvoices.deletedAt),
+      ),
+    );
+
+  const issuedToday = row?.issued ?? 0;
+  if (issuedToday >= limit) {
+    throw new OutboundAccountDailyLimitError(limit, issuedToday);
   }
 }

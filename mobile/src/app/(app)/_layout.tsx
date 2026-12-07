@@ -1,45 +1,50 @@
-import { Stack } from "expo-router/stack";
-import { Redirect } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
+import { Redirect } from "expo-router";
+import { Stack } from "expo-router/stack";
 import { useSession } from "@/hooks/use-session";
-import { strings } from "@/constants/copy";
-import { brand, usePalette } from "@/theme";
+import { color } from "@/theme";
 
 export default function AppLayout() {
   const { ready, session } = useSession();
+
   if (!ready) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.bg }}>
+        <ActivityIndicator color={color.deep} />
       </View>
     );
   }
   if (!session) return <Redirect href="/login" />;
-  const t = strings(session.user.locale);
+
+  // Hebrew mirrors the whole app. Every screen uses start/end, so the one
+  // `direction` here is the whole RTL switch.
   const direction = session.user.locale === "he" ? "rtl" : "ltr";
-  const colors = usePalette();
 
   return (
-    <View style={{ flex: 1, direction, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, direction, backgroundColor: color.bg }}>
       <Stack
         screenOptions={{
-          headerShadowVisible: false,
-          headerTintColor: brand.violet,
-          headerStyle: { backgroundColor: colors.background },
-          contentStyle: { backgroundColor: colors.background },
+          headerShown: false,
+          contentStyle: { backgroundColor: color.bg },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="pending" options={{ title: t.pending }} />
-        <Stack.Screen name="invoices" options={{ title: t.invoices }} />
-        <Stack.Screen name="vendors" options={{ title: t.vendors }} />
-        <Stack.Screen name="customers" options={{ title: t.customers }} />
-        <Stack.Screen name="documents" options={{ title: t.documents }} />
-        <Stack.Screen name="document/[id]" options={{ title: t.documents }} />
-        <Stack.Screen name="duplicates" options={{ title: t.duplicates }} />
-        <Stack.Screen name="capture" options={{ title: t.addExpense, headerShown: false }} />
-        <Stack.Screen name="expense/[id]" options={{ title: t.pending }} />
-        <Stack.Screen name="invoice/new" options={{ title: t.sendInvoice }} />
+        <Stack.Screen name="(tabs)" />
+        {/* The capture flow is full screen: no tab bar, no header. */}
+        <Stack.Screen name="scan" options={{ animation: "fade" }} />
+        <Stack.Screen name="review" />
+        <Stack.Screen name="saved" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="invoice/new" options={{ presentation: "modal" }} />
+        <Stack.Screen name="expense/[id]" />
+        <Stack.Screen name="document/[id]" />
+        <Stack.Screen name="customers" />
+        <Stack.Screen name="duplicates" />
+        <Stack.Screen name="switch-business" />
+        <Stack.Screen name="business-details" />
+        <Stack.Screen name="templates" />
+        <Stack.Screen name="tax-authority" />
+        <Stack.Screen name="invoice-inbox" />
+        <Stack.Screen name="accountant" />
+        <Stack.Screen name="language" />
       </Stack>
     </View>
   );

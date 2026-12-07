@@ -31,6 +31,13 @@ export const ERROR_POLICIES = {
   duplicate_detection_warning: "digest",
   email_send_failure: "digest",
   background_job_failure: "digest",
+  /**
+   * A clearing provider's callback arrived but something on our side of it
+   * failed. Digest rather than immediate: the provider retries, and the
+   * payment itself is unaffected. Worth a daily look because a connection
+   * that never acknowledges keeps receiving the same callback.
+   */
+  payment_webhook_failure: "digest",
 
   // Known noisy and not actionable today; flip to "digest" if needed.
   client_log_warning: "ignore",

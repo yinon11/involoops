@@ -12,6 +12,10 @@ import { TemplatePreview } from "@/features/generator/components/templates/templ
 import { createOutboundInvoice } from "@/features/generator/actions/outbound-invoice-actions";
 import { createCustomer, updateCustomer } from "@/features/generator/actions/customer-actions";
 import { useI18n } from "@/lib/i18n/client";
+import {
+  useDocLanguage,
+  writeStoredDocLanguage,
+} from "@/lib/documents/doc-language";
 import { format } from "@/lib/i18n";
 import type { DocumentType } from "@/lib/documents/types";
 import type { TemplateConfig, InvoiceData, InvoiceLineItem } from "@/types/template";
@@ -163,6 +167,12 @@ interface CreateInvoiceFormProps {
 
 const emptyItem: InvoiceLineItem = { description: "", quantity: 1, unitPrice: 0, total: 0 };
 
+function receiptPaymentDescription(formattedNumber: string, lang: string): string {
+  return lang === "he"
+    ? `תשלום ע״ח חשבונית מס ${formattedNumber}`
+    : `Payment for invoice ${formattedNumber}`;
+}
+
 export function CreateInvoiceForm({
   templateConfig,
   templateId,
@@ -179,7 +189,8 @@ export function CreateInvoiceForm({
   hasWithholdingCertificate = false,
 }: CreateInvoiceFormProps) {
   const router = useRouter();
-  const { dict, dir } = useI18n();
+  const { dict, locale } = useI18n();
+  const preferredLanguage = useDocLanguage(locale);
   const [isPending, startTransition] = useTransition();
   const [showPreview, setShowPreview] = useState(false);
   const [customers, setCustomers] = useState(initialCustomers);
@@ -238,9 +249,18 @@ export function CreateInvoiceForm({
   const [currency, setCurrency] = useState(
     forInvoice?.currency ?? forSource?.currency ?? templateConfig.defaultCurrency,
   );
-  const [language, setLanguage] = useState(
-    forSource?.language ?? templateConfig.defaultLanguage,
+  // A source document keeps its own language. Otherwise follow the site
+  // language until the user picks a document language (stored in this browser).
+  const [languageChoice, setLanguageChoice] = useState<string | null>(
+    forSource?.language ?? null,
   );
+  const language = languageChoice ?? preferredLanguage;
+
+  function handleLanguageChange(next: string) {
+    if (next !== "he" && next !== "en") return;
+    setLanguageChoice(next);
+    writeStoredDocLanguage(next);
+  }
   // Receipts carry no VAT — the parent tax invoice already collected
   // it. Force `vatInclusive=false` so the line-total + receipt-total
   // mathematically match the outstanding balance the parent expects to
@@ -270,10 +290,10 @@ export function CreateInvoiceForm({
   const initialItems: InvoiceLineItem[] = forInvoice
     ? [
         {
-          description:
-            (templateConfig.defaultLanguage === "he"
-              ? `תשלום ע״ח חשבונית מס ${forInvoice.formattedNumber}`
-              : `Payment for invoice ${forInvoice.formattedNumber}`),
+          description: receiptPaymentDescription(
+            forInvoice.formattedNumber,
+            language,
+          ),
           quantity: 1,
           unitPrice: forInvoice.outstandingAmount,
           total: forInvoice.outstandingAmount,
@@ -289,6 +309,22 @@ export function CreateInvoiceForm({
       : [{ ...emptyItem }];
   const [items, setItems] = useState<InvoiceLineItem[]>(initialItems);
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
+
+  // The stored document language is read after hydration. If the receipt
+  // line is still the generated sentence, rewrite it in that language.
+  useEffect(() => {
+    if (!forInvoice) return;
+    const he = receiptPaymentDescription(forInvoice.formattedNumber, "he");
+    const en = receiptPaymentDescription(forInvoice.formattedNumber, "en");
+    const next = language === "he" ? he : en;
+    setItems((prev) => {
+      if (prev.length !== 1) return prev;
+      const current = prev[0]?.description ?? "";
+      if (current !== he && current !== en) return prev;
+      if (current === next) return prev;
+      return [{ ...prev[0], description: next }];
+    });
+  }, [forInvoice, language]);
 
   const [error, setError] = useState("");
 
@@ -1068,7 +1104,7 @@ export function CreateInvoiceForm({
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">{cf.languageLabel}</Label>
-                    <Select value={language} onValueChange={setLanguage}>
+                    <Select value={language} onValueChange={handleLanguageChange}>
                       <SelectTrigger data-voice-field="language" data-voice-select="true" data-highlight="doc-language">
                         <SelectValue />
                       </SelectTrigger>
@@ -1254,12 +1290,11 @@ export function CreateInvoiceForm({
           <div className="hidden lg:col-span-2 lg:block">
             <div className="sticky top-6">
               <Label className="mb-2 block text-sm font-semibold text-gray-500">{cf.sidePreviewLabel}</Label>
-              <div
-                className={`scale-[0.6] ${dir === "rtl" ? "origin-top-right" : "origin-top-left"}`}
-                style={{ width: "166.67%" }}
-              >
-                <TemplatePreview config={templateConfig} invoice={invoiceData} />
-              </div>
+              {/* No wrapper scale: `TemplatePreview` now fits the A4 sheet
+                  to whatever width it is given. The 0.6 hack that used to
+                  live here (plus a 166.67% width to undo its own shrink)
+                  would compose with that one and shrink the sheet twice. */}
+              <TemplatePreview config={templateConfig} invoice={invoiceData} />
             </div>
           </div>
         </div>

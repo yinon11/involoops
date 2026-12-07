@@ -98,6 +98,8 @@ async function main(): Promise<void> {
     fileName,
     vendorInfos: ctx.vendorInfos,
     vendorRules: ctx.vendorRules,
+    // A local developer run of the same pipeline the browser upload uses.
+    source: "web",
     anthropicApiKey: ctx.anthropicApiKey,
   });
 

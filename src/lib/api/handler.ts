@@ -4,6 +4,7 @@ import { ApiError, apiErrors, problemResponse } from "./errors";
 import { rateLimitHeaders } from "./rate-limit";
 import { readOrCreateRequestId } from "./request-id";
 import { requireApiKey, type ApiAuthContext } from "./authenticate";
+import { BodyTooLargeError, readBodyCapped } from "@/lib/http/read-capped";
 import {
   fingerprintRequest,
   lookupIdempotency,
@@ -41,6 +42,11 @@ export interface HandlerOptions<TBody> {
    *   "off" — header is ignored (read-only GET)
    */
   idempotency?: "required" | "supported" | "off";
+  /**
+   * Refuse test keys even though the scope is not in `LIVE_ONLY_SCOPES` —
+   * for calls that reach someone outside the account (e.g. emailing a buyer).
+   */
+  liveOnly?: boolean;
 }
 
 export interface HandlerInput<TBody> {
@@ -66,10 +72,17 @@ export async function runApiRoute<TBody>(
   const url = new URL(req.url);
 
   try {
-    // Parse body up-front (so the idempotency fingerprint is stable).
+    // Authenticate before touching the body, so an anonymous caller can't
+    // make us read and parse a large payload.
+    const ctx = await requireApiKey(req, options.scopes);
+
+    // Parse the body before running anything (so the idempotency
+    // fingerprint is stable).
     const body = await parseBody(req, options.body);
 
-    const ctx = await requireApiKey(req, options.scopes);
+    if (options.liveOnly && ctx.apiKey.mode === "test") {
+      throw apiErrors.liveModeRequired();
+    }
 
     const idempotencyMode = options.idempotency ?? "off";
     const idempotencyKey =
@@ -116,6 +129,13 @@ export async function runApiRoute<TBody>(
   }
 }
 
+/**
+ * Ceiling for a JSON request body. The largest legitimate one is a full
+ * `/customers/bulk` call: 500 items at every field's maximum length is
+ * about 3.5 MB of UTF-8, so 8 MB leaves room for JSON escaping.
+ */
+const MAX_JSON_BODY_BYTES = 8 * 1024 * 1024;
+
 async function parseBody<T>(
   req: NextRequest,
   schema: ZodSchema<T> | undefined,
@@ -128,7 +148,13 @@ async function parseBody<T>(
   // verb endpoints like /issue and /mark-paid where the action takes no
   // arguments, so we don't want to force callers to ceremonially send an
   // empty `{}` with a Content-Type header just to satisfy the parser.
-  const raw = await req.text();
+  let raw: string;
+  try {
+    raw = new TextDecoder().decode(await readBodyCapped(req, MAX_JSON_BODY_BYTES));
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) throw apiErrors.payloadTooLarge(MAX_JSON_BODY_BYTES);
+    throw err;
+  }
 
   if (raw.length === 0) {
     const result = schema.safeParse({});

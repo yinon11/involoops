@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig, SECURE_COOKIES } from "@/auth.config";
 import { MODE_COOKIE_NAME, type AppMode } from "@/lib/mode";
+import { BARE_PAGE_HEADER } from "@/lib/bare-page";
 import {
   defaultLocale,
   isLocale,
@@ -20,6 +21,7 @@ import {
  */
 const LOCALIZED_PUBLIC_PREFIXES = [
   "/learn",
+  "/free-invoice",
   "/contact",
   "/accessibility",
   "/license",
@@ -141,6 +143,9 @@ function modeForPathname(pathname: string): AppMode | null {
   if (pathname === "/") return "expense";
   if (pathname.startsWith("/admin")) return "admin";
   if (pathname.startsWith("/settings/ita-integration")) return "creator";
+  // Clearing connections exist to get outbound documents paid, so the page
+  // belongs to the creator shell — same reasoning as ITA integration above.
+  if (pathname.startsWith("/settings/payments")) return "creator";
   // `/settings/api-keys` and `/developers` serve BOTH modes — the public REST
   // API exposes scopes for expense and creator domains, and either kind of
   // user may want to mint a key. Return `null` so the proxy leaves the
@@ -282,7 +287,21 @@ export default auth((req) => {
   }
 
   // === Existing behaviour (auth / mode / CORS) ===
-  const res = NextResponse.next();
+  //
+  // Public payment pages render bare: the client paying a business must see
+  // that business's page, not InvoLoops' marketing footer under it. The root
+  // layout cannot see the route, so the proxy tells it — the same way it
+  // passes `x-locale` above. The page renders its own minimal legal links.
+  // The staff admin console renders bare too: it is a full-height app shell,
+  // and the marketing footer under it is noise to staff.
+  let res: NextResponse;
+  if (pathname.startsWith("/pay/") || pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set(BARE_PAGE_HEADER, "1");
+    res = NextResponse.next({ request: { headers: requestHeaders } });
+  } else {
+    res = NextResponse.next();
+  }
 
   if (isPublicApi(pathname)) {
     applyApiCors(res);

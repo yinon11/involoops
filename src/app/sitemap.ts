@@ -96,6 +96,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     }),
+    // Keyword landing page (free invoicing / exempt dealer) with the
+    // SUMIT + morning comparison. High priority: it's the main organic entry
+    // point after the home page.
+    ...localizedEntries(siteUrl, "/free-invoice", {
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    }),
     // /learn index + each tutorial detail page. Tutorial content is static
     // dictionary copy today, so `lastModified` tracks deploys (now). When we
     // gain a CMS-backed `dateModified`, swap `now` for that.

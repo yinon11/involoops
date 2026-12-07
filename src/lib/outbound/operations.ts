@@ -41,7 +41,12 @@ import {
   PrintedDateOrderError,
 } from "@/lib/outbound/issue-dates";
 import { allocateDocumentNumberTx } from "@/features/generator/actions/document-number-actions";
-import { isDocumentType, type DocumentType } from "@/lib/documents/types";
+import { withIssuedDocumentNumber } from "@/lib/documents/display-number";
+import {
+  documentTypeCarriesWithholdingCertificate,
+  isDocumentType,
+  type DocumentType,
+} from "@/lib/documents/types";
 import {
   InvoicePaymentValidationError,
   validatePayments,
@@ -52,6 +57,8 @@ import { assessCashCeiling } from "@/lib/documents/cash-ceiling";
 import { invoiceContentLimitMessage } from "@/lib/documents/invoice-limits";
 import { buildIssuerIdentityFromEntity } from "@/lib/documents/issuer-identity";
 import { appendAuditEntry } from "@/lib/audit/append";
+import { dictionaries } from "@/lib/i18n/dictionaries";
+import { format } from "@/lib/i18n/format";
 import { diffFields } from "@/lib/audit/helpers";
 import { getBusinessEntityForUser } from "@/lib/rbac/current-business-entity";
 import { requirePermission } from "@/lib/rbac/authorize";
@@ -110,18 +117,30 @@ import { printedCustomerEmail } from "@/lib/outbound/printed-customer-email";
 import { buildTemplateConfig } from "@/lib/templates/business-config";
 import { resolveTemplateLogo } from "@/lib/templates/logo";
 import { emitEvent } from "@/lib/webhooks/emit";
-import { resolveReplyToAddress } from "@/lib/email/address";
+import { isValidEmailAddress, resolveReplyToAddress } from "@/lib/email/address";
 import { sendInvoiceEmail } from "@/lib/email/send-invoice-email";
+import {
+  checkSenderCountry,
+  guardUserEmailSend,
+} from "@/lib/email/send-guard";
+import {
+  INVOICE_EMAIL_ENABLED,
+  INVOICE_EMAIL_OFF_MESSAGE,
+} from "@/lib/email/send-limits";
 import { documentSignatures } from "@/db/schema";
 import {
+  OutboundAccountDailyLimitError,
   OutboundCustomerDailyLimitError,
+  assertOutboundAccountDailyLimitTx,
   assertOutboundCustomerDailyLimitTx,
+  resolveOutboundAccountDailyLimit,
   resolveOutboundCustomerDailyLimit,
 } from "@/lib/outbound/customer-daily-limit";
 import { canCancelWithoutCreditNote } from "@/lib/documents/cancellation";
 import { mirrorIssuedIncomeForUser } from "@/lib/outbound/income-mirror";
 import { buildIssuerIdentityFromCanonical } from "@/lib/documents/issuer-identity";
 import type { CanonicalDocument } from "@/lib/signing/canonical-document";
+import { originColumns, type CreationOrigin } from "@/lib/usage/client-info";
 
 export interface CallerContext {
   userId: string;
@@ -370,6 +389,8 @@ export interface CreateOutboundInput {
    * carry an outstanding balance > 0.
    */
   referencesDocumentId?: string | null;
+  /** How the draft was created (admin usage analytics). Optional. */
+  origin?: CreationOrigin;
 }
 
 export async function createOutboundInvoiceOp(
@@ -497,6 +518,7 @@ export async function createOutboundInvoiceOp(
         payments,
         referencesDocumentId: data.referencesDocumentId || null,
         status: "draft",
+        ...originColumns(data.origin),
       })
       .returning();
 
@@ -1303,9 +1325,16 @@ export interface SendOutboundInvoiceByEmailInput {
   /**
    * Provenance tag for the audit log. `manual` (default) is the seller
    * pressing send; `auto_after_shaam_clear` is the cron firing a queued
-   * delivery once SHAAM cleared.
+   * delivery once SHAAM cleared; `auto_after_payment` is a payment-link
+   * receipt emailed to the payer the moment their payment issued it;
+   * `auto_after_issue` is the customer's auto-send preference firing
+   * inside issuance.
    */
-  source?: "manual" | "auto_after_shaam_clear";
+  source?:
+    | "manual"
+    | "auto_after_shaam_clear"
+    | "auto_after_payment"
+    | "auto_after_issue";
 }
 
 export type SendOutboundInvoiceByEmailResult =
@@ -1314,6 +1343,8 @@ export type SendOutboundInvoiceByEmailResult =
       messageId: string | null;
       newStatus: OutboundInvoiceStatus;
       sentAt: string;
+      /** Which stored PDF was attached. The first handout is the מקור. */
+      handedKind: "original" | "copy";
     }
   | { success: false; error: string }
   | {
@@ -1389,10 +1420,28 @@ type ShaamGateState =
  * deliver). `DOCUMENT_CREATE_DRAFT` gates this to match the existing
  * `issued → sent` transition permission.
  */
+/** Account-owner address to BCC, or none when the setting is off or it is the customer. */
+function copyAddressForAccount(
+  enabled: boolean,
+  accountEmail: string | null | undefined,
+  to: string,
+): string | undefined {
+  const email = accountEmail?.trim() ?? "";
+  if (!enabled || !isValidEmailAddress(email)) return undefined;
+  if (email.toLowerCase() === to.trim().toLowerCase()) return undefined;
+  return email;
+}
+
 export async function sendOutboundInvoiceByEmailOp(
   caller: CallerContext,
   input: SendOutboundInvoiceByEmailInput,
+  /** For server callers with no sender in the request; see the email guard. */
+  options?: { background?: boolean },
 ): Promise<SendOutboundInvoiceByEmailResult> {
+  if (!INVOICE_EMAIL_ENABLED) {
+    return { success: false, error: INVOICE_EMAIL_OFF_MESSAGE };
+  }
+
   await requirePermission({
     userId: caller.userId,
     businessEntityId: caller.businessEntityId,
@@ -1401,13 +1450,13 @@ export async function sendOutboundInvoiceByEmailOp(
   });
 
   const to = input.to.trim();
-  const subject = input.subject.trim();
-  const body = input.body ?? "";
+  const requestedSubject = input.subject.trim();
+  const requestedBody = input.body ?? "";
 
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
     return { success: false, error: "Invalid recipient email address." };
   }
-  if (!subject) {
+  if (!requestedSubject) {
     return { success: false, error: "Subject is required." };
   }
 
@@ -1564,8 +1613,10 @@ export async function sendOutboundInvoiceByEmailOp(
     ownerUserId: row.userId,
   });
   let pdfBuffer: Buffer;
+  let handedKind: "original" | "copy" = "original";
   if (handed.ok) {
     pdfBuffer = handed.buffer;
+    handedKind = handed.kind;
   } else {
     const sendStamp = await loadPdfSignatureStamp(row.id);
     const asCopy = handed.reason === "missing_copy";
@@ -1583,6 +1634,7 @@ export async function sendOutboundInvoiceByEmailOp(
       );
       pdfBuffer = buffer;
       if (asCopy) {
+        handedKind = "copy";
         await uploadFile(buffer, handed.copyKey, "application/pdf");
       } else {
         let copyBuffer: Buffer | undefined;
@@ -1608,7 +1660,10 @@ export async function sendOutboundInvoiceByEmailOp(
           updatePdfUrlRow: true,
         });
         const won = await claimOriginalRelease(row.id);
-        if (!won && copyBuffer) pdfBuffer = copyBuffer;
+        if (!won && copyBuffer) {
+          pdfBuffer = copyBuffer;
+          handedKind = "copy";
+        }
       }
     } catch (err) {
       return {
@@ -1626,10 +1681,17 @@ export async function sendOutboundInvoiceByEmailOp(
     seller?.email ?? entity.email,
   );
 
+  // Only a tax invoice carries the certificate. Every caller (the send
+  // dialog, the customer's auto-send, a queued delivery) may pass the
+  // business's "attach by default" flag; it is dropped here for every
+  // other document type rather than trusted from the caller.
+  const attachCertificate =
+    Boolean(input.attachWithholdingCertificate) &&
+    documentTypeCarriesWithholdingCertificate(row.documentType);
   let extraAttachments:
     | { filename: string; content: Buffer; contentType: string }[]
     | undefined;
-  if (input.attachWithholdingCertificate) {
+  if (attachCertificate) {
     let certificate: { filename: string; content: Buffer } | null = null;
     try {
       certificate = await readWithholdingCertificate(entity);
@@ -1652,11 +1714,39 @@ export async function sendOutboundInvoiceByEmailOp(
     ];
   }
 
+  // The page that issues and sends in one step still has the draft
+  // placeholder in the subject and body. The attached PDF is the
+  // issued document; the message should name it the same way.
+  const subject = row.formattedNumber
+    ? withIssuedDocumentNumber(requestedSubject, row.id, row.formattedNumber)
+    : requestedSubject;
+  const body = row.formattedNumber
+    ? withIssuedDocumentNumber(requestedBody, row.id, row.formattedNumber)
+    : requestedBody;
+
+  const accountCopy = copyAddressForAccount(
+    entity.bccAccountOnInvoiceEmail,
+    seller?.email,
+    to,
+  );
+
+  // Last step before sending: the check also counts this send.
+  const allowed = await guardUserEmailSend({
+    userId: caller.userId,
+    documentId: row.id,
+    userText: [subject, body],
+    background: options?.background,
+  });
+  if (!allowed.ok) {
+    return { success: false, error: allowed.error };
+  }
+
   const sendResult = await sendInvoiceEmail({
     to,
     subject,
     bodyText: body,
     replyTo,
+    bcc: accountCopy,
     attachment: {
       filename: `invoice-${row.formattedNumber}.pdf`,
       content: pdfBuffer,
@@ -1701,6 +1791,7 @@ export async function sendOutboundInvoiceByEmailOp(
       eventPayload: {
         method: "email",
         recipient: to,
+        bcc: accountCopy ?? null,
         subject,
         sesMessageId: sendResult.messageId,
         from: currentStatus,
@@ -1711,7 +1802,7 @@ export async function sendOutboundInvoiceByEmailOp(
         shaamStatusAtSend: row.shaamStatus,
         allocationNumberAtSend: row.allocationNumber ?? null,
         pdfKindAtSend: row.pdfKind,
-        withholdingCertificateAttached: Boolean(input.attachWithholdingCertificate),
+        withholdingCertificateAttached: attachCertificate,
       },
       actor: { userId: caller.userId },
     });
@@ -1740,6 +1831,7 @@ export async function sendOutboundInvoiceByEmailOp(
     messageId: sendResult.messageId,
     newStatus,
     sentAt: sentAt.toISOString(),
+    handedKind,
   };
 }
 
@@ -1824,7 +1916,18 @@ export interface IssueResult {
    * and this result is that invoice's. The caller should show it.
    */
   replacementInvoiceId?: string;
+  /**
+   * Set when the customer's `autoSendInvoices` preference is on.
+   * Issuance has already succeeded; a failed send does not un-issue.
+   */
+  autoSend?: IssueAutoSend;
 }
+
+export type IssueAutoSend =
+  | { outcome: "sent"; to: string; handedKind: "original" | "copy" }
+  | { outcome: "queued"; to: string }
+  | { outcome: "failed"; to: string | null; error: string }
+  | { outcome: "no_email" };
 
 export interface IssueFailure {
   success: false;
@@ -1857,6 +1960,12 @@ export interface IssueFailure {
    * (with the numbers) instead of falling through to a generic 500.
    */
   customerDailyLimit?: { limit: number; issuedToday: number };
+  /**
+   * Set when the account-wide daily issuance cap blocked this document. The
+   * REST and MCP layers answer 429; the UI tells the seller how to ask for
+   * more.
+   */
+  accountDailyLimit?: { limit: number; issuedToday: number };
   /** Set when creation is closed pending ITA software approval. */
   documentsLocked?: true;
   /**
@@ -1937,6 +2046,81 @@ export interface IssueOutboundInvoiceOptions {
    * and chose to issue the document without a number.
    */
   confirmIssueWithoutAllocation?: boolean;
+  /**
+   * Leave the customer's auto-send preference to the caller. Payment-link
+   * issuance emails the payer itself, including when the preference is
+   * off, and must not send a second copy from here.
+   */
+  skipCustomerAutoSend?: boolean;
+}
+
+/**
+ * Email the issued PDF when the customer is marked to send after issue.
+ *
+ * Runs for every issuer — the invoice page, the REST API, MCP, and the
+ * Stripe subscription receipt — because they all come through here.
+ * `null` and `false` stay as they are: the page still asks, and an
+ * explicit "never" stays manual. A send that fails is reported and
+ * does not undo the issue.
+ */
+async function maybeAutoSendAfterIssue(args: {
+  caller: CallerContext;
+  invoiceId: string;
+  customerId: string | null;
+  formattedNumber: string;
+  language: string | null;
+  businessName: string;
+  attachWithholdingCertificate: boolean;
+}): Promise<IssueAutoSend | undefined> {
+  if (!args.customerId) return undefined;
+  const [customer] = await db
+    .select({
+      autoSendInvoices: customers.autoSendInvoices,
+      email: customers.email,
+      name: customers.name,
+    })
+    .from(customers)
+    .where(eq(customers.id, args.customerId))
+    .limit(1);
+  if (!customer || customer.autoSendInvoices !== true) return undefined;
+
+  const to = customer.email?.trim() ?? "";
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return { outcome: "no_email" };
+  }
+
+  const locale = args.language === "en" ? "en" : "he";
+  const template = dictionaries[locale].outbound.sendModal;
+  const vars = {
+    number: args.formattedNumber,
+    business: args.businessName,
+    customer: customer.name,
+  };
+  const subject = format(template.defaultSubject, vars);
+  const body = format(template.defaultBody, vars);
+  const sent = await sendOutboundInvoiceByEmailOp(args.caller, {
+    invoiceId: args.invoiceId,
+    to,
+    subject,
+    body,
+    attachWithholdingCertificate: args.attachWithholdingCertificate,
+    source: "auto_after_issue",
+  });
+  if (sent.success) {
+    return { outcome: "sent", to, handedKind: sent.handedKind };
+  }
+  if ("shaamGate" in sent && (sent.shaamGate === "PENDING" || sent.shaamGate === "OUTAGE_ISSUED")) {
+    const queued = await queueOutboundInvoiceForDeliveryOp(args.caller, {
+      invoiceId: args.invoiceId,
+      to,
+      subject,
+      body,
+      attachWithholdingCertificate: args.attachWithholdingCertificate,
+    });
+    if (queued.success) return { outcome: "queued", to };
+    return { outcome: "failed", to, error: queued.error };
+  }
+  return { outcome: "failed", to, error: sent.error };
 }
 
 export async function issueOutboundInvoiceOp(
@@ -2182,6 +2366,9 @@ export async function issueOutboundInvoiceOp(
   const customerDailyLimit = await resolveOutboundCustomerDailyLimit(
     caller.businessEntityId,
   );
+  const accountDailyLimit = await resolveOutboundAccountDailyLimit(
+    caller.businessEntityId,
+  );
 
   // Allocate the gapless fiscal number now (drafts created via
   // `createOutboundInvoiceOp` carry NULL numbers). If a previous issue
@@ -2228,6 +2415,10 @@ export async function issueOutboundInvoiceOp(
         customerId: row.customerId,
         limit: customerDailyLimit,
       });
+      await assertOutboundAccountDailyLimitTx(tx, {
+        businessEntityId: caller.businessEntityId,
+        limit: accountDailyLimit,
+      });
       const allocTaxYear = Number(printedDate.slice(0, 4));
       if (!Number.isInteger(allocTaxYear) || allocTaxYear < 1000) {
         throw new Error(`Invalid printed date: ${printedDate}`);
@@ -2256,6 +2447,13 @@ export async function issueOutboundInvoiceOp(
   } catch (err) {
     if (err instanceof PrintedDateOrderError) {
       return { success: false, error: err.message, dateOrder: true };
+    }
+    if (err instanceof OutboundAccountDailyLimitError) {
+      return {
+        success: false,
+        error: err.message,
+        accountDailyLimit: { limit: err.limit, issuedToday: err.issuedToday },
+      };
     }
     if (err instanceof OutboundCustomerDailyLimitError) {
       return {
@@ -2762,6 +2960,36 @@ export async function issueOutboundInvoiceOp(
       },
     });
 
+    // After the document is issued. A throw here must not be reported as
+    // a failed issue — the number is already allocated.
+    let autoSend: IssueAutoSend | undefined;
+    if (!options.skipCustomerAutoSend) {
+      try {
+        autoSend = await maybeAutoSendAfterIssue({
+          caller,
+          invoiceId,
+          customerId: invoiceSnapshot.customerId,
+          formattedNumber: allocatedFormattedNumber,
+          language: invoiceSnapshot.language,
+          businessName: entity.legalName,
+          attachWithholdingCertificate: entity.attachWithholdingCertificate,
+        });
+      } catch (autoSendErr) {
+        console.error(
+          `[issue] auto-send failed for ${invoiceId}:`,
+          autoSendErr,
+        );
+        autoSend = {
+          outcome: "failed",
+          to: null,
+          error:
+            autoSendErr instanceof Error
+              ? autoSendErr.message
+              : "Failed to email the invoice",
+        };
+      }
+    }
+
     return {
       success: true,
       formattedNumber: allocatedFormattedNumber,
@@ -2770,6 +2998,7 @@ export async function issueOutboundInvoiceOp(
       archiveChainSequence: issue.chainSequence,
       shaamStatus: effectiveShaamStatus,
       allocationNumber: shaamResult.allocationNumber,
+      ...(autoSend ? { autoSend } : {}),
     };
   } catch (err) {
     return {
@@ -3255,7 +3484,17 @@ function shaamGateMessage(state: ShaamGateState): string {
 export async function queueOutboundInvoiceForDeliveryOp(
   caller: CallerContext,
   input: QueueOutboundInvoiceForDeliveryInput,
+  options?: { background?: boolean },
 ): Promise<QueueOutboundInvoiceForDeliveryResult> {
+  if (!INVOICE_EMAIL_ENABLED) {
+    return { success: false, error: INVOICE_EMAIL_OFF_MESSAGE };
+  }
+  // A queued email is sent later by a job, so the sender is checked now.
+  if (!options?.background) {
+    const from = await checkSenderCountry(caller.userId);
+    if (!from.ok) return { success: false, error: from.error };
+  }
+
   await requirePermission({
     userId: caller.userId,
     businessEntityId: caller.businessEntityId,
@@ -3312,9 +3551,9 @@ export async function queueOutboundInvoiceForDeliveryOp(
         queuedDeliveryRecipient: to,
         queuedDeliverySubject: subject,
         queuedDeliveryBodyText: input.body ?? "",
-        queuedDeliveryAttachCertificate: Boolean(
-          input.attachWithholdingCertificate,
-        ),
+        queuedDeliveryAttachCertificate:
+          Boolean(input.attachWithholdingCertificate) &&
+          documentTypeCarriesWithholdingCertificate(row.documentType),
         queuedDeliveryQueuedAt: queuedAt,
         queuedDeliveryQueuedBy: caller.userId,
         version: sql`${outboundInvoices.version} + 1`,

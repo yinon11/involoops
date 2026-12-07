@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { markGetStartedHidden } from "@/lib/dashboard/get-started";
 
 interface OnboardingStepPayload {
   name?: string;
@@ -43,4 +44,25 @@ export async function completeOnboarding(): Promise<void> {
     .set({ onboardingCompleted: true, onboardingStep: 99 })
     .where(eq(users.id, userId));
   revalidatePath("/");
+}
+
+/**
+ * Hide the home "Get started" card for this account. Stored on `users`, not
+ * in a cookie, so it follows the account to every device and is unaffected
+ * by switching accounts in the same browser.
+ *
+ * Returns rather than throws: the button runs inside a transition, and a
+ * thrown error there replaces the whole Home page with the error boundary.
+ */
+export async function hideGetStartedChecklist(): Promise<{ ok: boolean }> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { ok: false };
+  try {
+    await markGetStartedHidden(userId);
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/");
+  return { ok: true };
 }

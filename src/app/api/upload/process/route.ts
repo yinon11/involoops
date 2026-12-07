@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
     if (isZipFileName(fileName)) {
       try {
         const { invoices, duplicates, warnings, errors } =
-          await processZipArchive(fileBuffer, userId, ctx, usage.limit);
+          await processZipArchive(fileBuffer, userId, ctx, usage.limit, "web");
 
         // Fire funnel events for milestones
         await fireMilestoneEvents(userId, invoices.length);
@@ -207,6 +207,7 @@ export async function POST(req: NextRequest) {
       vendorInfos: ctx.vendorInfos,
       vendorRules: ctx.vendorRules,
       anthropicApiKey: ctx.anthropicApiKey,
+      source: "web",
     });
 
     if (!result.ok) {

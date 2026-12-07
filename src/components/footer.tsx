@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getLocale } from "@/lib/i18n/server";
+import { BARE_PAGE_HEADER } from "@/lib/bare-page";
 import { localePath } from "@/lib/seo/metadata";
 
 // Hand-localised footer copy. Kept inline rather than threaded through the
@@ -10,6 +12,7 @@ const FOOTER_COPY = {
     products: "Products",
     insights: "Insights — Expense management",
     studio: "Studio — Invoice generator",
+    freeInvoice: "Free invoicing",
     company: "Company",
     contact: "Contact",
     developers: "Developers",
@@ -26,6 +29,7 @@ const FOOTER_COPY = {
     products: "מוצרים",
     insights: "Insights — ניהול הוצאות",
     studio: "Studio — מחולל חשבוניות",
+    freeInvoice: "חשבונית דיגיטלית חינם",
     company: "החברה",
     contact: "צור קשר",
     developers: "Developers",
@@ -41,6 +45,10 @@ const FOOTER_COPY = {
 } as const;
 
 export async function Footer() {
+  // A client paying a business sees that business's page — not InvoLoops'
+  // product links under it. Those pages render their own legal links.
+  if ((await headers()).get(BARE_PAGE_HEADER) === "1") return null;
+
   const locale = await getLocale();
   const t = FOOTER_COPY[locale];
 
@@ -66,6 +74,14 @@ export async function Footer() {
                 className="hover:text-gray-900 hover:underline"
               >
                 {t.studio}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href={localePath("/free-invoice", locale)}
+                className="hover:text-gray-900 hover:underline"
+              >
+                {t.freeInvoice}
               </Link>
             </li>
           </ul>

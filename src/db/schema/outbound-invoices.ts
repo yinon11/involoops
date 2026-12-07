@@ -172,6 +172,17 @@ export const outboundInvoices = pgTable(
     status: text({ enum: outboundInvoiceStatusEnum }).default("draft"),
     pdfUrl: varchar("pdf_url", { length: 1024 }),
     /**
+     * How the document was created, for admin usage analytics
+     * (`src/lib/usage/client-info.ts`). Null on rows from before these
+     * columns, and on paths that record no origin.
+     */
+    createdVia: varchar("created_via", { length: 16 }),
+    createdDevice: varchar("created_device", { length: 16 }),
+    createdOs: varchar("created_os", { length: 32 }),
+    createdBrowser: varchar("created_browser", { length: 32 }),
+    /** API key name / OAuth client / device name, for API, MCP and the app. */
+    createdClient: varchar("created_client", { length: 64 }),
+    /**
      * When the מקור PDF was first handed out, by download or by email.
      * Null means the next handout is still the original. Set back to
      * null when a new original is published (an allocation number was

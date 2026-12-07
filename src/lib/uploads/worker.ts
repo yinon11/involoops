@@ -37,11 +37,12 @@ export async function runUploadJobBatch(
       userId: string;
       fileKey: string;
       fileName: string;
+      apiKeyId: string | null;
       attempts: number;
     }[] = (await tx.execute(
       sql`
         SELECT id, user_id AS "userId", file_key AS "fileKey",
-               file_name AS "fileName", attempts
+               file_name AS "fileName", api_key_id AS "apiKeyId", attempts
         FROM upload_jobs
         WHERE status = 'queued'
           AND (locked_until IS NULL OR locked_until <= NOW())
@@ -70,6 +71,10 @@ export async function runUploadJobBatch(
         userId: row.userId,
         fileKey: row.fileKey,
         fileName: row.fileName,
+        // A device session cannot be stored in `api_key_id` (that column
+        // references `api_keys`), so a NULL there means the phone app
+        // queued this job with an access token.
+        source: row.apiKeyId === null ? "mobile" : "api",
       });
       await db
         .update(uploadJobs)

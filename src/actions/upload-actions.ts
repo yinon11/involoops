@@ -155,6 +155,7 @@ export async function processUploadedFile(
       extractedText: sanitizePostgresText(extraction.rawText),
       extractionMethod: extraction.method,
       extractionConfidence: extraction.confidence.toString(),
+      source: "web",
       suggestedVendorName,
     })
     .returning();
@@ -426,6 +427,9 @@ export async function splitPendingInvoice(
     sourceBuffer: fileBuffer,
     sourceFileName: row.fileName ?? `invoice-${invoiceId}.pdf`,
     ctx,
+    // The split children are the same document that arrived however the
+    // parent did; the web action doing the splitting is not their source.
+    source: row.source ?? "web",
   });
 
   if (result.invoices.length === 0) {

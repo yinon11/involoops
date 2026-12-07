@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { isUserAdmin } from "@/lib/is-user-admin";
+import { paymentsReleased } from "@/lib/payments/availability";
 import { getPendingInvoiceCount } from "@/features/expenses/actions/invoice-actions";
 import { InvoiceUploadProvider } from "@/contexts/invoice-upload-context";
 import { GlobalInvoiceDropLayer } from "@/features/expenses/components/invoices/global-invoice-drop-layer";
 import { PendingCountProvider } from "@/contexts/pending-count-context";
 import { AppShell } from "@/components/shell/app-shell";
-import { AdminShell } from "@/components/shell/admin-shell";
-import { getDictionary } from "@/lib/i18n/server";
+import { AdminConsoleShell } from "@/components/admin-console/shell";
+import { THEME_COOKIE } from "@/lib/admin-console/theme";
+import { adminConsoleEnv } from "@/lib/admin-console/env";
+import { getShellData } from "@/lib/admin-console/dashboard-data";
+import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { HelpAgent } from "@/components/shell/help-agent";
 import { readMode } from "@/lib/mode";
-import { canAccessSettingsUi } from "@/lib/team/enforce";
+import { canAccessSettingsUi, sessionCapsAllow } from "@/lib/team/enforce";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -52,6 +58,7 @@ export default async function AppLayout({
   ]);
 
   const onboardingCompleted = userRow?.onboardingCompleted ?? false;
+  const helpLocale = await getLocale();
 
   const isEmailVerified = Boolean(userRow?.emailVerified);
   const initials = (user.name ?? user.email ?? "U")
@@ -64,6 +71,16 @@ export default async function AppLayout({
   const canManageSettingsNav =
     isAdmin ||
     canAccessSettingsUi(user.actingAsCapabilities, user.originator);
+  // /customers needs view_customers and creating one needs manage_customers;
+  // without both, New → Customer would land on a 404.
+  const canCreateCustomers =
+    isAdmin ||
+    sessionCapsAllow(
+      user.actingAsCapabilities,
+      user.originator,
+      "view_customers",
+      "manage_customers",
+    );
 
   const modeLabels = {
     expense: dict.shell.mode.expense,
@@ -73,27 +90,21 @@ export default async function AppLayout({
   };
 
   if (mode === "admin" && isAdmin) {
+    // The redesigned staff console. The alert strip wraps every admin page,
+    // so it only ever carries live data (`getShellData` never throws).
+    const theme = (await cookies()).get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
+    const shell = await getShellData();
     return (
-      <AdminShell
-        user={{
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          linkedAccounts: user.linkedAccounts,
-          originator: user.originator,
-          originatorLocked: user.originatorLocked,
-        }}
+      <AdminConsoleShell
+        user={{ name: user.name, email: user.email }}
         initials={initials}
-        labels={{
-          brand: dict.shell.admin.brand,
-          slogan: dict.shell.admin.slogan,
-          mode: modeLabels,
-          nav: dict.shell.admin.nav,
-          tutorials: dict.nav.tutorials,
-        }}
+        env={adminConsoleEnv()}
+        initialTheme={theme}
+        now={shell.now}
+        alerts={shell.alerts}
       >
         {children}
-      </AdminShell>
+      </AdminConsoleShell>
     );
   }
 
@@ -117,6 +128,8 @@ export default async function AppLayout({
         userEmail={userRow?.email ?? null}
         initials={initials}
         isAdmin={isAdmin}
+        paymentsAvailable={paymentsReleased() || isAdmin}
+        canCreateCustomers={canCreateCustomers}
         appMode={mode}
         pendingCount={pendingCount}
         modeSwitcherLabels={modeLabels}
@@ -147,7 +160,9 @@ export default async function AppLayout({
           newMenu: dict.shell.app.newMenu,
           documents: dict.shell.app.documents,
           collections: dict.shell.creator.nav.collections,
-          overview: dict.shell.creator.nav.home,
+          incomeSummary: dict.shell.app.incomeSummary,
+          expensesSummary: dict.shell.app.expensesSummary,
+          newMenuItems: dict.shell.app.newMenuItems,
           uniformStructure: dict.shell.creator.nav.uniformStructure,
           hashavshevet: dict.shell.creator.nav.hashavshevet,
           itaIntegration: dict.shell.creator.nav.itaIntegration,
@@ -157,12 +172,19 @@ export default async function AppLayout({
           template: dict.shell.creator.nav.template,
           apiKeys: dict.shell.creator.nav.apiKeys,
           developers: dict.shell.creator.nav.developers,
+          payments: dict.payments.pageTitle,
+          paymentLinks: dict.paymentLinks.navLabel,
         }}
       >
         <InvoiceUploadProvider key={user.id} userId={user.id}>
           <GlobalInvoiceDropLayer />
           {children}
         </InvoiceUploadProvider>
+        <HelpAgent
+          locale={helpLocale === "he" ? "he" : "en"}
+          agentId={process.env.HELP_AGENT_ID?.trim() || undefined}
+          appId={process.env.HELP_AGENT_APP_ID?.trim() || undefined}
+        />
       </AppShell>
     </PendingCountProvider>
   );

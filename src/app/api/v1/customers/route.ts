@@ -7,6 +7,7 @@ import { buildPage, parsePaginationParams } from "@/lib/api/pagination";
 import { serializeCustomer } from "@/lib/api/serializers/customer";
 import { customerCreateSchema } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
+import { CustomerNameConflictError, insertCustomer } from "@/lib/customers/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,22 +68,18 @@ export async function POST(req: NextRequest) {
     },
     async ({ ctx, body }) => {
       try {
-        const [row] = await db
-          .insert(customers)
-          .values({
-            userId: ctx.user.id,
-            name: body.name,
-            email: body.email ?? null,
-            phone: body.phone ?? null,
-            address: body.address ?? null,
-            taxId: body.tax_id ?? null,
-            notes: body.notes ?? null,
-          })
-          .returning();
+        const row = await insertCustomer(ctx.user.id, {
+          name: body.name,
+          email: body.email,
+          phone: body.phone,
+          address: body.address,
+          taxId: body.tax_id,
+          notes: body.notes,
+        });
         return { status: 201, body: serializeCustomer(row) };
       } catch (err) {
         // Unique (user_id, name) conflict → 409.
-        if (isUniqueViolation(err)) {
+        if (err instanceof CustomerNameConflictError) {
           throw new ApiError({
             code: "conflict",
             status: 409,
@@ -92,14 +89,5 @@ export async function POST(req: NextRequest) {
         throw err;
       }
     },
-  );
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: string }).code === "23505"
   );
 }

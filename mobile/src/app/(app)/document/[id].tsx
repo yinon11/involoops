@@ -1,18 +1,21 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { strings, type Copy } from "@/constants/copy";
 import { useSession } from "@/hooks/use-session";
 import { ApiProblem, apiJson } from "@/utils/api";
-import { formatMoney } from "@/utils/format";
-import { ActionButton } from "@/components/action-button";
+import { formatMoneyPrecise } from "@/utils/format";
+import { Icon } from "@/components/icons";
 import { InvoicePreview } from "@/components/invoice-preview";
 import { SectionCard } from "@/components/section-card";
 import { SendEmailCard } from "@/components/send-email-card";
 import { StatusPill } from "@/components/status-pill";
-import { brand, usePalette } from "@/theme";
+import { Card, PrimaryButton } from "@/components/ui";
+import { color, font, radius, space, text } from "@/theme";
 
 interface DocumentDetail {
   id: string;
@@ -53,11 +56,12 @@ function docTypeLabel(type: string, t: Copy): string {
 }
 
 export default function DocumentScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { session } = useSession();
   const locale = session?.user.locale ?? "en";
   const t = strings(locale);
-  const colors = usePalette();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [customerEmail, setCustomerEmail] = useState("");
@@ -108,51 +112,95 @@ export default function DocumentScreen() {
 
   if (doc === null && !error) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={brand.violet} />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.bg }}>
+        <ActivityIndicator color={color.deep} />
       </View>
     );
   }
 
   const currency = doc?.currency ?? "ILS";
   const money = (value: string | number | null) =>
-    value == null ? "—" : formatMoney(Number(value), currency, locale);
+    value == null ? "—" : formatMoneyPrecise(Number(value), currency, locale);
   const number = doc?.formatted_number ?? doc?.draft_reference ?? "";
   const canEmail = doc != null && doc.status !== "draft" && doc.status !== "voided";
 
   return (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <StatusBar style="dark" />
+      <View
+        style={{
+          height: 64,
+          marginTop: insets.top,
+          paddingHorizontal: 12,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.close}
+          onPress={() => router.back()}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Icon name="chevronLeft" size={22} color={color.ink} strokeWidth={2} />
+        </Pressable>
+        <Text style={{ fontFamily: font.bodySemi, fontSize: 16, color: color.ink }}>
+          {t.documents}
+        </Text>
+        <View style={{ width: 44 }} />
+      </View>
     <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 32 }}
+      contentContainerStyle={{
+        paddingHorizontal: space.screenTight,
+        paddingBottom: insets.bottom + 32,
+        gap: space.gap,
+      }}
+      showsVerticalScrollIndicator={false}
     >
       {error ? (
-        <Text selectable style={{ color: colors.destructive }}>
+        <Text selectable style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.danger }}>
           {error}
         </Text>
       ) : null}
       {doc ? (
         <>
-          <View style={{ gap: 6 }}>
+          <Card tone="deep" radius={radius.card} padding={space.cardWide} style={{ gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <Text selectable style={{ color: colors.label, fontSize: 24, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+              <Text
+                selectable
+                style={[text.amountMedium, { color: color.surface, flexShrink: 1 }]}
+              >
                 {number}
               </Text>
               <StatusPill status={doc.status} />
             </View>
-            <Text style={{ color: colors.secondaryLabel, fontSize: 14 }}>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.onDeepSoft }}>
               {docTypeLabel(doc.document_type, t)}
-              {name ? ` · ${name}` : ""}
+              {name ? ` \u00b7 ${name}` : ""}
             </Text>
-            <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>
+            <Text style={{ fontFamily: font.body, fontSize: 13, color: color.onDeepMuted }}>
               {doc.invoice_date}
-              {doc.due_date ? ` · ${t.dueBy}: ${doc.due_date}` : ""}
+              {doc.due_date ? ` \u00b7 ${t.dueBy}: ${doc.due_date}` : ""}
             </Text>
             {doc.allocation_number ? (
-              <Text selectable style={{ color: colors.secondaryLabel, fontSize: 13 }}>
+              <Text
+                selectable
+                style={{ fontFamily: font.body, fontSize: 13, color: color.onDeepMuted }}
+              >
                 {t.allocationNumber}: {doc.allocation_number}
               </Text>
             ) : null}
-          </View>
+            <Text style={[text.amountLarge, { color: color.accent, marginTop: 6 }]}>
+              {money(doc.total)}
+            </Text>
+          </Card>
 
           <SectionCard title={t.lines}>
             {doc.items.map((item, index) => (
@@ -163,16 +211,33 @@ export default function DocumentScreen() {
                   gap: 12,
                   paddingTop: index === 0 ? 0 : 10,
                   borderTopWidth: index === 0 ? 0 : 1,
-                  borderTopColor: colors.separator,
+                  borderTopColor: color.border,
                 }}
               >
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ color: colors.label, fontSize: 15, fontWeight: "600" }}>{item.description}</Text>
-                  <Text style={{ color: colors.secondaryLabel, fontSize: 13, fontVariant: ["tabular-nums"] }}>
-                    {item.quantity} × {money(item.unitPrice)}
+                  <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
+                    {item.description}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: font.body,
+                      fontSize: 13,
+                      color: color.muted,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {item.quantity} \u00d7 {money(item.unitPrice)}
                   </Text>
                 </View>
-                <Text selectable style={{ color: colors.label, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                <Text
+                  selectable
+                  style={{
+                    fontFamily: font.bodySemi,
+                    fontSize: 14,
+                    color: color.ink,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
                   {money(item.total)}
                 </Text>
               </View>
@@ -187,15 +252,27 @@ export default function DocumentScreen() {
 
           {doc.notes ? (
             <SectionCard title={t.notesTitle}>
-              <Text selectable style={{ color: colors.label, fontSize: 14, lineHeight: 20 }}>
+              <Text
+                selectable
+                style={{ fontFamily: font.bodyMedium, fontSize: 14, color: color.ink, lineHeight: 20 }}
+              >
                 {doc.notes}
               </Text>
             </SectionCard>
           ) : null}
 
-          {pdfUrl ? <InvoicePreview url={pdfUrl} failedLabel={t.previewFailed} /> : null}
           {pdfUrl ? (
-            <ActionButton label={sharing ? t.loading : t.share} disabled={sharing} onPress={() => void share()} />
+            <Card radius={radius.card} padding={8}>
+              <InvoicePreview url={pdfUrl} failedLabel={t.previewFailed} />
+            </Card>
+          ) : null}
+          {pdfUrl ? (
+            <PrimaryButton
+              label={sharing ? t.loading : t.share}
+              icon="share"
+              disabled={sharing}
+              onPress={() => void share()}
+            />
           ) : null}
           {canEmail ? (
             <SendEmailCard invoiceId={doc.id} number={doc.formatted_number ?? ""} defaultRecipient={customerEmail} />
@@ -203,34 +280,39 @@ export default function DocumentScreen() {
         </>
       ) : null}
     </ScrollView>
+    </View>
   );
 }
 
 function TotalRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  const colors = usePalette();
   return (
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
+    <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
       <Text
         style={{
-          flex: 1,
-          color: bold ? colors.label : colors.secondaryLabel,
-          fontSize: bold ? 17 : 14,
-          fontWeight: bold ? "800" : "600",
+          fontFamily: bold ? font.bodySemi : font.bodyMedium,
+          fontSize: 14,
+          color: bold ? color.ink : color.muted,
         }}
       >
         {label}
       </Text>
-      <Text
-        selectable
-        style={{
-          color: colors.label,
-          fontSize: bold ? 20 : 15,
-          fontWeight: bold ? "800" : "600",
-          fontVariant: ["tabular-nums"],
-        }}
-      >
-        {value}
-      </Text>
+      {bold ? (
+        <Text selectable style={[text.amountLarge, { color: color.ink }]}>
+          {value}
+        </Text>
+      ) : (
+        <Text
+          selectable
+          style={{
+            fontFamily: font.bodyMedium,
+            fontSize: 14,
+            color: color.muted,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {value}
+        </Text>
+      )}
     </View>
   );
 }

@@ -38,6 +38,7 @@ const EVENT_TYPES: AuditEventType[] = [
   "REVERSE_CHARGE_APPLIED",
   "REVERSE_CHARGE_REMOVED",
   "CASH_CEILING_EXCEEDED",
+  "PAYMENT_LINK_DOCUMENT_ISSUED",
 ];
 
 function isAuditEventType(value: string): value is AuditEventType {

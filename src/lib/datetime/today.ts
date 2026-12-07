@@ -32,6 +32,36 @@ export function todayInIsrael(): string {
 }
 
 /**
+ * Is this a `YYYY-MM-DD` string naming a day that exists?
+ *
+ * The shape test alone is not enough: `2026-11-31` and `2026-13-01` match the
+ * pattern, pass a string comparison against another date, and then reach
+ * Postgres, where a `date` column rejects them as an opaque "failed query"
+ * — a 500 where the caller deserved "that is not a real date".
+ */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  // `new Date` rolls 2026-02-31 forward to March rather than rejecting it,
+  // so compare the round-trip instead of trusting the parse.
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * `isoDate` shifted by `days`, still as `YYYY-MM-DD`.
+ *
+ * Deliberately arithmetic on the calendar date rather than on an instant: a
+ * term of "30 days from the 1st" lands on the 31st whatever the clocks did in
+ * between, so the UTC midnight anchor is the right frame here and a
+ * timezone-aware shift would be wrong.
+ */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
  * Israel's UTC offset in milliseconds at a given instant (+2h IST / +3h IDT).
  *
  * Derived by reading the same instant through `Asia/Jerusalem` and diffing

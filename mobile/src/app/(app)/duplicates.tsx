@@ -1,10 +1,15 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon } from "@/components/icons";
+import { AmountStatus, ListRow, RowGroup, Screen, SectionLabel } from "@/components/ui";
 import { strings } from "@/constants/copy";
 import { useSession } from "@/hooks/use-session";
 import { ApiProblem, apiJson } from "@/utils/api";
-import { brand, usePalette } from "@/theme";
+import { formatMoneyPrecise } from "@/utils/format";
+import { color, font, radius, text } from "@/theme";
 
 interface Member {
   id: string;
@@ -21,11 +26,13 @@ interface Group {
   invoices: Member[];
 }
 
+/** The same invoice twice. Reached from the nudge card on Home. */
 export default function DuplicatesScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
-  const colors = usePalette();
+  const locale = session?.user.locale ?? "en";
+  const t = strings(locale);
+  const insets = useSafeAreaInsets();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,42 +54,83 @@ export default function DuplicatesScreen() {
   );
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 20 }}>
-      {error ? (
-        <Text selectable style={{ color: colors.destructive }}>
-          {error}
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <StatusBar style="dark" />
+      <View
+        style={{
+          height: 64,
+          marginTop: insets.top,
+          paddingHorizontal: 12,
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.close}
+          onPress={() => router.back()}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Icon name="chevronLeft" size={22} color={color.ink} strokeWidth={2} />
+        </Pressable>
+        <Text style={{ flex: 1, fontFamily: font.bodySemi, fontSize: 16, color: color.ink, textAlign: "center" }}>
+          {t.duplicates}
         </Text>
-      ) : null}
-      {groups === null ? <ActivityIndicator color={brand.violet} /> : null}
-      {groups?.length === 0 ? <Text style={{ color: colors.secondaryLabel, fontSize: 16 }}>{t.noDuplicates}</Text> : null}
-      {groups?.map((group) => (
-        <View key={group.id} style={{ gap: 4 }}>
-          <Text style={{ color: colors.label, fontSize: 17, fontWeight: "700" }}>{group.label}</Text>
-          {group.invoices.map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={() => router.push(`/expense/${item.id}`)}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                paddingVertical: 12,
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                borderBottomColor: colors.separator,
-                backgroundColor: pressed ? colors.pressed : "transparent",
-              })}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: colors.label }}>{item.vendor_name || item.invoice_number || "—"}</Text>
-                {item.invoice_date ? <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>{item.invoice_date}</Text> : null}
-              </View>
-              <Text selectable style={{ color: colors.label, fontVariant: ["tabular-nums"] }}>
-                {item.amount} {item.currency ?? ""}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ))}
-    </ScrollView>
+        <View style={{ width: 44 }} />
+      </View>
+
+      <Screen withTabBar={false} style={{ paddingTop: 0 }}>
+        {error ? (
+          <Text selectable style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.danger }}>
+            {error}
+          </Text>
+        ) : null}
+        {groups === null ? <ActivityIndicator color={color.deep} /> : null}
+        {groups?.length === 0 ? (
+          <Text style={[text.caption, { lineHeight: 20 }]}>{t.noDuplicates}</Text>
+        ) : null}
+        {groups?.map((group) => (
+          <View key={group.id} style={{ gap: 6 }}>
+            <SectionLabel>{group.label}</SectionLabel>
+            <RowGroup>
+              {group.invoices.map((item) => (
+                <ListRow
+                  key={item.id}
+                  leading={
+                    <View
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: radius.tileTight,
+                        borderCurve: "continuous",
+                        backgroundColor: color.accentSoft,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Icon name="copy" size={18} color={color.deep} />
+                    </View>
+                  }
+                  title={item.vendor_name || item.invoice_number || "—"}
+                  subtitle={item.invoice_date}
+                  trailing={
+                    <AmountStatus
+                      amount={formatMoneyPrecise(Number(item.amount), item.currency ?? "ILS", locale)}
+                    />
+                  }
+                  onPress={() => router.push(`/expense/${item.id}`)}
+                />
+              ))}
+            </RowGroup>
+          </View>
+        ))}
+      </Screen>
+    </View>
   );
 }

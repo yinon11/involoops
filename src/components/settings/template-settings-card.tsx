@@ -16,9 +16,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TemplatePreview, sampleInvoice } from "@/features/generator/components/templates/template-preview";
+import { TemplatePreview, sampleInvoiceFor } from "@/features/generator/components/templates/template-preview";
+import {
+  useDocLanguage,
+  writeStoredDocLanguage,
+} from "@/lib/documents/doc-language";
 import { upsertTemplate } from "@/features/generator/actions/template-actions";
 import { isValidEmailAddress } from "@/lib/email/address";
+import {
+  DEFAULT_ACCENT_COLOR,
+  DEFAULT_TEMPLATE_LOGO_PATH,
+} from "@/lib/templates/default-logo";
 import { useI18n } from "@/lib/i18n/client";
 import {
   TEMPLATE_DESIGN_IDS,
@@ -27,11 +35,18 @@ import {
   type TemplateConfig,
   type TemplateDesignId,
 } from "@/types/template";
+import {
+  DOCUMENT_FONTS,
+  DOCUMENT_FONT_IDS,
+  coerceFontId,
+  type DocumentFontId,
+} from "@/lib/templates/document-fonts";
 
 export interface TemplateSettingsCardInitial {
   id?: string;
   name?: string | null;
   designId?: string | null;
+  fontId?: string | null;
   accentColor?: string | null;
   /**
    * Stored form. Either `s3:<key>` for uploaded files or a literal
@@ -106,7 +121,12 @@ export function TemplateSettingsCard({
   const [designId, setDesignId] = useState<TemplateDesignId>(
     coerceDesignId(initialTemplate?.designId),
   );
-  const [accentColor, setAccentColor] = useState(initialTemplate?.accentColor ?? "#6366f1");
+  const [fontId, setFontId] = useState<DocumentFontId>(
+    coerceFontId(initialTemplate?.fontId),
+  );
+  const [accentColor, setAccentColor] = useState(
+    initialTemplate?.accentColor ?? DEFAULT_ACCENT_COLOR,
+  );
 
   // `logoStored` is what we persist (`s3:<key>` or a literal URL).
   // `logoPreview` is what we render in the preview pane — for S3
@@ -155,7 +175,15 @@ export function TemplateSettingsCard({
     initialTemplate?.bankTransferNote ?? "",
   );
   const [defaultCurrency, setDefaultCurrency] = useState(initialTemplate?.defaultCurrency ?? "ILS");
-  const [defaultLanguage, setDefaultLanguage] = useState(initialTemplate?.defaultLanguage ?? "he");
+  const preferredLanguage = useDocLanguage(locale);
+  const [languageChoice, setLanguageChoice] = useState<string | null>(null);
+  const defaultLanguage = languageChoice ?? preferredLanguage;
+
+  function handleDefaultLanguage(next: string) {
+    if (next !== "he" && next !== "en") return;
+    setLanguageChoice(next);
+    writeStoredDocLanguage(next);
+  }
 
   // Auto-clear status messages so they don't linger after the user
   // has visually confirmed the change.
@@ -171,8 +199,13 @@ export function TemplateSettingsCard({
   // honest.
   const previewConfig: TemplateConfig = {
     designId,
+    fontId,
     accentColor,
-    logoUrl: logoPreview || null,
+    // Designer-only placeholder so the brand slot is never empty while
+    // you are laying the sheet out. It is not what gets issued: with no
+    // uploaded logo `resolveTemplateLogo` returns null and the document
+    // prints without one. See `@/lib/templates/default-logo`.
+    logoUrl: logoPreview || DEFAULT_TEMPLATE_LOGO_PATH,
     businessName: identity.name || t.identityMissingName,
     businessAddress: identity.address,
     businessTaxId: identity.taxId,
@@ -201,7 +234,7 @@ export function TemplateSettingsCard({
       businessEmail !== settingsContact.email);
 
   const previewInvoice = {
-    ...sampleInvoice,
+    ...sampleInvoiceFor(defaultLanguage),
     currency: defaultCurrency,
     language: defaultLanguage,
   };
@@ -279,6 +312,7 @@ export function TemplateSettingsCard({
           {
             name: initialTemplate?.name ?? "Default",
             designId,
+            fontId,
             accentColor,
             logoUrl: logoStored || null,
             businessPhone,
@@ -344,6 +378,28 @@ export function TemplateSettingsCard({
                   ? TEMPLATE_DESIGN_LABELS[designId].descriptionHe
                   : TEMPLATE_DESIGN_LABELS[designId].description}
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>{t.fontLabel}</Label>
+              <Select
+                value={fontId}
+                onValueChange={(v) => setFontId(coerceFontId(v))}
+              >
+                <SelectTrigger>
+                  <SelectValue>
+                    {DOCUMENT_FONTS[fontId][locale === "he" ? "he" : "en"]}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {DOCUMENT_FONT_IDS.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {DOCUMENT_FONTS[id][locale === "he" ? "he" : "en"]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-slate-500">{t.fontHint}</p>
             </div>
 
             <div className="space-y-2">
@@ -527,7 +583,7 @@ export function TemplateSettingsCard({
               </div>
               <div className="space-y-2">
                 <Label>{t.languageLabel}</Label>
-                <Select value={defaultLanguage} onValueChange={setDefaultLanguage}>
+                <Select value={defaultLanguage} onValueChange={handleDefaultLanguage}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -613,7 +669,17 @@ export function TemplateSettingsCard({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-base font-semibold">{t.previewLabel}</Label>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <Label className="text-base font-semibold">{t.previewLabel}</Label>
+              {/* Only while the placeholder is the thing on screen: once a
+                  logo is uploaded the preview and the document agree, and
+                  the caveat would be describing nothing. */}
+              {!logoPreview && (
+                <p className="text-xs text-muted-foreground">
+                  {t.previewPlaceholderLogo}
+                </p>
+              )}
+            </div>
             <div className="max-h-[700px] overflow-y-auto">
               <TemplatePreview config={previewConfig} invoice={previewInvoice} />
             </div>

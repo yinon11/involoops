@@ -17,7 +17,7 @@ export const en = {
     titleDefault: "InvoLoops | Free Invoicing and Business Insights",
     titleTemplate: "%s | InvoLoops",
     description:
-      "Free, ITA-approved invoicing with automatic allocation numbers, plus AI insights into your expenses: spend per vendor, profit and instant search. Open source.",
+      "Free invoicing software, registered with the Israel Tax Authority, with automatic allocation numbers, plus AI insights into your expenses: spend per vendor, profit and instant search. Open source.",
   },
 
   common: {
@@ -334,6 +334,18 @@ export const en = {
       openMenu: "Open menu",
       groupExpenses: "Expenses",
       creatorGroupSetup: "Setup & API",
+      incomeSummary: "Income summary",
+      expensesSummary: "Expense summary",
+      newMenuItems: {
+        document: "Document",
+        documentHint: "Invoice, receipt or quote",
+        expense: "Expense",
+        expenseHint: "Upload a bill or receipt",
+        paymentLink: "Payment link",
+        paymentLinkHint: "Get paid online with a link",
+        customer: "Customer",
+        customerHint: "Save someone you bill",
+      },
     },
     onboarding: {
       gateRedirect: "Continue setup",
@@ -398,6 +410,9 @@ export const en = {
         cardDescription:
           "Configure your outbound invoice design, branding, and business details. The preview on the right updates as you edit.",
         designLabel: "Design",
+        fontLabel: "Font",
+        fontHint:
+          "Open-licensed fonts that print the same everywhere. Tahoma and Arial cannot be shipped; Arimo is the closest match.",
         accentLabel: "Accent color",
         accentAria: "Accent color",
         logoLabel: "Logo",
@@ -446,6 +461,8 @@ export const en = {
         bankNotePh:
           "Note printed under the details, e.g. \"Please quote the document number on the transfer\"",
         previewLabel: "Live preview",
+        previewPlaceholderLogo:
+          "Sample logo — until you upload your own, documents are issued without one.",
         saveButton: "Save template",
         savingButton: "Saving…",
         msg: {
@@ -913,6 +930,36 @@ export const en = {
     quick: {
       issue: "Issue a document",
       upload: "Upload an expense",
+    },
+    getStarted: {
+      title: "Get started",
+      subtitle: "A few steps and your business is ready to bill and track expenses.",
+      progress: "{done} of {total} done",
+      dismiss: "Hide",
+      dismissAria: "Hide the get started checklist",
+      done: "Done",
+      items: {
+        businessDetails: {
+          title: "Fill in your business details",
+          body: "Legal name and business number. Every document you issue carries them.",
+          cta: "Add details",
+        },
+        taxAuthority: {
+          title: "Connect to the Tax Authority",
+          body: "Needed for allocation numbers on larger tax invoices.",
+          cta: "Connect",
+        },
+        firstDocument: {
+          title: "Issue your first document",
+          body: "An invoice, receipt or quote, ready to send to a customer.",
+          cta: "Issue",
+        },
+        firstExpense: {
+          title: "Upload your first expense",
+          body: "Drop a supplier invoice or receipt and we read it for you.",
+          cta: "Upload",
+        },
+      },
     },
   },
   homeCards: {
@@ -2188,7 +2235,7 @@ export const en = {
       descriptionPart3: " with ",
       noChargeFromUs: "no charge from us",
       descriptionPart4:
-        " — Anthropic bills you directly for the LLM calls. Remove the key at any time to revert to your paid or Free plan.",
+        " — Anthropic bills you directly for the LLM calls. The key is used only to read invoices you receive; issuing invoices never needs it and stays free. Without a key (or ours), you can still issue unlimited invoices, but income and profit are calculated only from received invoices that have been read. Remove the key at any time to revert to your paid or Free plan.",
       storageWarningPart1: "The server isn't configured to store API keys yet (missing ",
       storageWarningPart2: " or ",
       storageWarningPart3: "). Ask the operator to set one of those environment variables.",
@@ -2475,6 +2522,7 @@ export const en = {
       REVERSE_CHARGE_APPLIED: "Reverse charge applied (VAT set to 0)",
       REVERSE_CHARGE_REMOVED: "Reverse charge removed",
       CASH_CEILING_EXCEEDED: "Cash above the legal ceiling",
+      PAYMENT_LINK_DOCUMENT_ISSUED: "Issued from a payment link",
     },
     shaamSkipped: "Not submitted to ITA",
     shaamSkipReason: {
@@ -2796,6 +2844,8 @@ export const en = {
     issuanceLockedTitle: "Issuing is paused",
     issuanceLockedBody:
       "This draft is saved. InvoLoops cannot issue tax documents until the Israel Tax Authority approves the software.",
+    accountDailyLimitBody:
+      "This draft is saved. Your account can issue up to {limit} documents a day, and that limit is reached. It resets at midnight. New accounts start at 10 a day and move to 30 after their first week. To issue more per day, email us at {email} and we'll raise it.",
     status: {
       draft: "Draft",
       issued: "Issued",
@@ -2993,7 +3043,7 @@ export const en = {
       createTaxInvoice: "Tax Invoice",
       createTaxInvoiceReceipt: "Tax Invoice-Receipt",
       createReceipt: "Receipt",
-      createProforma: "Proforma / Quote",
+      createProforma: "Proforma invoice",
       createDeliveryNote: "Delivery Note",
       createCreditInvoice: "Credit Invoice",
       comingSoon: "Coming soon",
@@ -3268,6 +3318,124 @@ export const en = {
         createFailed: "Failed to create customer",
       },
     },
+    import: {
+      cta: "Import customers",
+      title: "Import customers",
+      subtitle: "Add many customers at once from a CSV or Excel file.",
+      back: "Back to customers",
+      steps: { upload: "Upload", mapping: "Match columns", preview: "Preview", result: "Import" },
+      upload: {
+        guidance:
+          "Export your customer list from your current system (Morning, iCount, Excel…) and upload it here.",
+        drop: "Drag a file here, or",
+        browse: "choose a file",
+        accepted: "CSV or Excel (.xlsx), up to 5 MB and 5,000 rows.",
+        templateIntro: "Starting from scratch?",
+        templateXlsx: "Download the Excel template",
+        templateCsv: "CSV template",
+        uploading: "Reading your file…",
+      },
+      mapping: {
+        title: "Match your columns",
+        subtitle: "We matched what we could. Check each column and pick a field, or ignore it.",
+        sheet: "Sheet",
+        firstRowData: "The first row is data, not headers",
+        column: "Column in your file",
+        sample: "Example values",
+        field: "InvoLoops field",
+        ignore: "Ignore this column",
+        auto: "Matched",
+        needsAttention: "Check this",
+        rows: "{count} rows",
+        nameRequired: "Map a column to Customer name to continue.",
+        columnLetter: "Column {letter}",
+      },
+      fields: {
+        name: "Customer name *",
+        taxId: "Tax ID (ח.פ / ע.מ / ת.ז)",
+        email: "Email",
+        phone: "Phone",
+        mobile: "Mobile",
+        address: "Address (street)",
+        city: "City",
+        zip: "Zip code",
+        country: "Country",
+        contactPerson: "Contact person",
+        notes: "Notes",
+      },
+      fieldHints: {
+        mobile: "Saved as the phone when there is no phone, otherwise added to notes.",
+        city: "Added to the address.",
+        zip: "Added to the address.",
+        country: "Added to the address unless it's Israel.",
+        contactPerson: "Added to notes.",
+      },
+      preview: {
+        title: "Check before importing",
+        subtitle: "Nothing has been saved yet. Here are the first rows as they will be imported.",
+        counts: {
+          valid: "Ready",
+          warnings: "With warnings",
+          errors: "Errors (skipped)",
+          duplicates: "Duplicates",
+        },
+        filters: { all: "First 20 rows", valid: "Ready", warning: "Warnings", error: "Errors", duplicate: "Duplicates" },
+        cols: { row: "Row", name: "Name", email: "Email", phone: "Phone", taxId: "Tax ID", status: "Status" },
+        noRows: "No rows in this group.",
+        duplicatesTitle: "Customers that already exist",
+        skip: "Skip duplicates",
+        skipHint: "Existing customers stay as they are.",
+        update: "Update existing",
+        updateHint: "Fill in and overwrite with the values from the file. Empty cells never erase existing data.",
+        importButton: "Import {count} customers",
+        nothingToImport: "There is nothing to import.",
+        validating: "Checking your rows…",
+        status: { valid: "Ready", warning: "Warning", error: "Error", duplicate: "Duplicate" },
+      },
+      messages: {
+        missing_name: "Customer name is missing",
+        too_long: "A value is too long ({field})",
+        invalid_email: "Invalid email, imported without it",
+        extra_emails_in_notes: "Extra email addresses moved to notes",
+        tax_id_checksum: "Tax ID check digit doesn't match (imported anyway)",
+        tax_id_length: "Tax ID isn't 9 digits (imported anyway)",
+        duplicate_in_file: "Same customer as row {row}",
+        duplicate_existing: "Already exists (same {by})",
+        by: { tax_id: "tax ID", email: "email", name: "name" },
+      },
+      result: {
+        running: "Importing customers…",
+        progress: "{done} of {total} rows",
+        leaveHint: "You can leave this page. The import keeps running and you can come back to it later.",
+        doneTitle: "Import finished",
+        failedTitle: "The import stopped",
+        created: "Created",
+        updated: "Updated",
+        skipped: "Skipped (duplicates)",
+        failed: "Failed",
+        downloadFailed: "Download failed rows",
+        downloadFailedHint: "Fix the rows in the file and upload it again.",
+        viewCustomers: "View customers",
+        importAnother: "Import another file",
+        lastImport: "Your last import",
+        open: "Open",
+      },
+      errors: {
+        too_large: "The file is larger than 5 MB.",
+        too_many_rows: "The file has more than 5,000 customer rows. Split it into smaller files.",
+        too_many_columns: "The file has more than 500 columns. Remove the extra columns and upload it again.",
+        too_complex: "The file is too complex to read. Save it again as a plain .xlsx or CSV and upload it again.",
+        import_in_progress: "Another import is still running. Wait for it to finish, then import this file.",
+        unsupported_type: "Upload a .csv or .xlsx file. For an old .xls file, save it as .xlsx first.",
+        invalid_file: "We couldn't read this file. Check that it's a valid CSV or Excel file.",
+        empty: "The file has no customer rows.",
+        sheet_not_found: "That sheet wasn't found in the file.",
+        rate_limited: "Too many attempts. Wait a minute and try again.",
+        file_expired: "This upload has expired. Upload the file again.",
+        already_committed: "This import has already started.",
+        generic: "Something went wrong. Try again.",
+      },
+    },
     detail: {
       back: "Back to customers",
       editTitle: "Customer details",
@@ -3471,6 +3639,32 @@ export const en = {
       defaultVatWith: "Include VAT (18%)",
       defaultVatWithout: "No VAT (0%)",
     },
+    invoiceCopy: {
+      cardTitle: "Copy of invoice emails",
+      label: "Send a copy of any issued invoice to {email}",
+      hint: "The copy is a BCC of the email the customer receives, including the PDF. The customer does not see this address.",
+      saved: "Saved",
+      errors: {
+        unauthorized: "You need to be signed in.",
+        no_entity: "Save your business details first.",
+      },
+    },
+    seriesStart: {
+      cardTitle: "Document numbering",
+      description:
+        "Moving from another system? Set the number each series continues from in {year}. You can change a series only until its first document is issued.",
+      nextNumber: "Next number",
+      locked: "Already in use",
+      save: "Save",
+      saved: "Saved",
+      errors: {
+        unauthorized: "You need to be signed in.",
+        no_entity: "Save your business details first.",
+        invalid_number: "Enter a whole number from 1 to 9,999,999.",
+        already_issued:
+          "A document was already issued in this series, so its numbering can no longer change.",
+      },
+    },
     withholdingCertificate: {
       cardTitle: "Certificates for customers",
       description:
@@ -3486,7 +3680,7 @@ export const en = {
         "This certificate is past its valid-until date. You can still send it, or upload the new one.",
       attachLabel: "Attach to customer emails",
       attachHint:
-        "When this is on, invoice emails include the certificate unless you turn it off for that send.",
+        "When this is on, tax invoice emails include the certificate unless you turn it off for that send. It is never sent with tax invoice-receipts or receipts.",
       pdfOnly: "PDF only, up to 5 MB.",
       saved: "Saved",
       errors: {
@@ -3506,6 +3700,8 @@ export const en = {
       SHUTAFUT: "Partnership",
     },
     errors: {
+      legalNameRequired: "Enter the legal name of the business.",
+      emailInvalid: "That email address is not valid.",
       osekRequired: "The tax ID number is required for this entity type.",
       osekFormat: "The tax ID number must be exactly 9 digits.",
       osekChecksum: "This business number is not a valid Israeli tax ID.",
@@ -3657,7 +3853,7 @@ export const en = {
       titleLead: "Invoice management,",
       titleAccent: "free for the community",
       subtitle:
-        "Upload invoices, let AI extract the data, and get real-time analytics on your expenses. It's free when you bring your own Claude API key — or a symbolic fee if you use ours.",
+        "Upload invoices, let AI extract the data, and get real-time analytics on your expenses. Issuing invoices is always free. Reading invoices you receive needs a Claude API key: bring your own, or use ours for a symbolic fee.",
       primaryCta: "Start free",
       secondaryCta: "Sign in",
     },
@@ -3683,7 +3879,7 @@ export const en = {
         badge: "No Anthropic account needed",
         title: "Use our Claude API key",
         price: "Symbolic fee",
-        priceNote: "A small contribution to keep the service running.",
+        priceNote: "Only for scanning invoices you receive. Issuing is always free.",
         description:
           "Don't have an Anthropic account? No problem — use ours. We pass through the real AI cost plus a tiny symbolic margin, just enough to keep the lights on and the service sustainable for everyone.",
         bullets: [
@@ -4139,7 +4335,7 @@ export const en = {
           },
           apiKeys: {
             heading: "API Keys sub-page",
-            body: "/settings/api-keys is the management page reached from the General and Billing cards. The header explains scopes, rate limits, and the difference between test keys (sandbox data) and live keys (real records).\n\nClick New API key to mint one. The key is shown only once — copy it into your secret store before closing the dialog. The list below shows each key's scopes, creation date, last-used date, and a Revoke button.",
+            body: "/settings/api-keys is the management page reached from the General and Billing cards. The header explains scopes, rate limits, and the difference between test keys and live keys. Both act on your real records; a test key cannot issue, send, void, credit or mark paid a document.\n\nClick New API key to mint one. The key is shown only once — copy it into your secret store before closing the dialog. The list below shows each key's scopes, creation date, last-used date, and a Revoke button.",
           },
         },
       },
@@ -4150,7 +4346,7 @@ export const en = {
     page: {
       title: "API Keys",
       description:
-        "Create keys to access the InvoLoops public REST API. Each key carries its own scopes and rate-limit budget. Test keys can be used freely against sandbox data; live keys act on real records.",
+        "Create keys to access the InvoLoops public REST API. Each key carries its own scopes and rate-limit budget. Both test and live keys act on your real records. A test key can read data and create drafts and customers, but cannot issue, send, void, credit or mark paid a document — use it to build an integration without risk of an irreversible step.",
       readDocs: "Read the developer docs",
     },
     list: {
@@ -4175,7 +4371,7 @@ export const en = {
       nameLabel: "Name",
       namePlaceholder: "e.g. Staging integration",
       modeLabel: "Mode",
-      modeTest: "Test (sandbox) — inv_test_…",
+      modeTest: "Test (no issuing or sending) — inv_test_…",
       modeLive: "Live (production) — inv_live_…",
       scopesLabel: "Scopes",
       selectAll: "Select all",
@@ -4257,6 +4453,8 @@ export const en = {
     invalidVerificationCode: "Invalid verification code.",
     invalidVerificationCodeShort: "Invalid verification code",
     tooManySignupAttempts: "Too many signup attempts. Try again later.",
+    disposableEmail:
+      "Temporary email addresses can't be used to sign up. Use your regular address.",
     invalidEmailOrPassword: "Invalid email or password",
     tooManyLoginAttempts: "Too many login attempts. Try again later.",
     tooManyLoginAttemptsAccount:
@@ -4361,6 +4559,421 @@ export const en = {
     secondaryCta: "Take me home",
     footnote:
       "If you keep ending up here, please blame our extraction AI — it's still in training.",
+  },
+
+  payments: {
+    pageTitle: "Payments & clearing",
+    pageSubtitle:
+      "Create a payment link, send it, and the tax invoice-receipt is issued the moment your client pays.",
+    readGuide: "How this works",
+
+    noEntityTitle: "Save your business details first",
+    noEntityBody:
+      "A clearing connection belongs to a business, and the tax invoice-receipt it produces is issued in that business's name.",
+    noEntityCta: "Open business details",
+
+    trust: {
+      fundsTitle: "The money goes to your account",
+      fundsBody:
+        "Payments are cleared by your own provider account. InvoLoops never holds your funds.",
+      credsTitle: "We store credentials, not cards",
+      credsBody:
+        "API credentials are encrypted at rest. The card form is the provider's — card numbers never reach us.",
+      leaveTitle: "Disconnect whenever you like",
+      leaveBody:
+        "Documents you have already issued are untouched. New payment links simply stop working.",
+    },
+
+    catalogue: {
+      liveHeading: "Available now",
+      upcomingHeading: "Planned",
+      comingSoon: "Coming soon",
+      upcomingNote:
+        "Each provider is a separate adapter. Tell us which one you clear with and it moves up the queue.",
+    },
+
+    status: {
+      notConnected: "Not connected",
+      pending: "Awaiting verification",
+      connected: "Connected",
+      verificationFailed: "Verification failed",
+      disabled: "Disabled",
+    },
+
+    env: {
+      heading: "Environment",
+      sandbox: "Sandbox",
+      production: "Production",
+      hint: "Sandbox is for testing with the provider's test cards. Production clears real money.",
+      switchTo: "Switch to {env}",
+    },
+
+    methods: {
+      card: "Credit card",
+      bit: "Bit",
+      apple_pay: "Apple Pay",
+      google_pay: "Google Pay",
+      paypal: "PayPal",
+      heading: "Payment methods",
+      help:
+        "Turn off anything your provider account cannot clear. A method offered here but missing on the account fails in front of your client.",
+      saved: "Payment methods updated",
+      keepOne: "Keep at least one payment method enabled.",
+    },
+
+    card: {
+      account: "Account",
+      lastVerified: "Last verified",
+      lastCallback: "Last callback received",
+      neverCallback: "No callback received yet",
+      noCallbackWarning:
+        "No callback has reached us yet. Webhooks may not be enabled on your provider account — until one arrives, a payment cannot trigger an invoice.",
+      webhookLabel: "Callback URL for your provider",
+      webhookHelp:
+        "This is how we learn that your client paid. Paste it into your provider dashboard, or send it to their support team.",
+      connect: "Connect",
+      continueSetup: "Continue setup",
+      test: "Test connection",
+      edit: "Edit credentials",
+      disable: "Disable",
+      reenable: "Re-enter credentials",
+      rotate: "Issue a new URL",
+      rotateHelp:
+        "The current URL stops working immediately. Make sure the new one reaches your provider before your next payment.",
+      rotated: "A new callback URL was issued. Send it to your provider now.",
+      disableConfirm:
+        "Disable this connection and erase the stored credentials? Existing documents are not affected.",
+      disabledNote:
+        "This connection is off and its credentials have been erased. Re-enter them to switch it back on.",
+      copy: "Copy",
+      copied: "Copied",
+      manage: "Manage",
+    },
+
+    fields: {
+      optional: "optional",
+      label: "Name for this account",
+      labelHelp: "Only you see this. Useful when you clear for more than one business.",
+      growUserId: "User ID",
+      growUserIdHelp: "Issued by Grow support when your clearing account was set up.",
+      growPageCode: "Page code",
+      growPageCodeHelp: "Also from Grow. Identifies the payment page your account clears through.",
+      growApiKey: "API key",
+      growApiKeyHelp: "Only needed if you clear for several businesses from one Grow account. Leave empty otherwise.",
+    },
+
+    wizard: {
+      back: "Back to payments",
+      progress: {
+        step1: "Prerequisites",
+        step2: "Credentials",
+        step3: "Callback URL",
+        step4: "Verified",
+      },
+      prereq: {
+        title: "What you need from Grow first",
+        description:
+          "Grow issues credentials by hand and switches callbacks on per account. Both have to be in place before a connection can work.",
+        item1: "I have my User ID and Page code from Grow support.",
+        item2: "I asked Grow to enable server-to-server callbacks (webhooks) on my account.",
+        item3: "I know which payment methods are live on my account (card, Bit, Apple Pay, Google Pay).",
+        emailTitle: "Email to send Grow support",
+        emailBody:
+          "Hello, please enable server-to-server callbacks (webhooks) on my clearing account, and confirm which payment methods are active on it. Thank you.",
+        confirm: "Continue",
+      },
+      credentials: {
+        title: "Enter your Grow credentials",
+        description:
+          "Stored encrypted and never shown again. Saving also tests them with Grow straight away, so you find out now rather than at your first sale.",
+        save: "Save and test",
+        saving: "Testing with Grow…",
+        secretNote: "Saved credentials are masked. Editing replaces them.",
+      },
+      webhook: {
+        title: "Give Grow your callback URL",
+        description:
+          "Grow calls this address the moment a payment succeeds. Without it, the money arrives and nothing is issued.",
+        confirm: "I have registered this URL with Grow",
+      },
+      verify: {
+        title: "Verify the connection",
+        description:
+          "We ask Grow to create a payment page with your credentials. Nothing is charged.",
+        run: "Test connection",
+        running: "Testing…",
+        okTitle: "Grow accepted your credentials",
+        okBody:
+          "Credentials, page code and payment methods all work on this account.",
+        failTitle: "Grow refused the connection",
+        probeTitle: "Prove the callback works",
+        probeBody:
+          "This test link is live for about ten minutes. Paying it yourself is the only way to confirm Grow is really sending callbacks to us.",
+        openProbe: "Open the test payment",
+      },
+      connected: {
+        title: "Grow is connected",
+        body: "You can create payment links and take money through your own Grow account.",
+        nextTitle: "Next: payment links",
+        nextBody:
+          "Make a link for a sale — one-time for a single client, or reusable for a service you sell again and again — and send it. Your client pays through this connection.",
+        nextCta: "Create a payment link",
+      },
+    },
+
+    issuance: {
+      title: "Before a payment can produce an invoice",
+      okBody:
+        "Everything needed to issue a tax invoice-receipt automatically is in place.",
+      blockingBody:
+        "Payments would still be collected and recorded — but the invoice would wait until this is sorted out.",
+      businessEntity: "Business details saved",
+      issuerFields: "Issuer details complete (legal name, licensed dealer number, address)",
+      itaAuthorized: "Tax Authority integration connected",
+      issuanceUnlocked: "Document issuing is unlocked for this account",
+      fixBusinessDetails: "Complete business details",
+      fixIta: "Open Tax Authority integration",
+    },
+
+    errors: {
+      generic: "Something went wrong. Try again.",
+    },
+  },
+
+  paymentLinks: {
+    navLabel: "Payment links",
+    comingSoonPill: "Available soon",
+    comingSoonTitle: "Payment links are available soon",
+    comingSoonBody:
+      "Soon you'll be able to send your clients a link, get paid by card or Bit, and have the invoice-receipt go out on its own. We'll let you know when it's ready.",
+    pageTitle: "Payment links",
+    pageSubtitle:
+      "One link, one price. Send it to your client, they pay, and a tax invoice-receipt goes out to them on its own.",
+    newLink: "New link",
+
+    emptyTitle: "No payment links yet",
+    emptyBody:
+      "Create a link, copy it and send it to your client by email or WhatsApp. When they pay, the money lands in your own clearing account.",
+    noConnectionTitle: "Connect a clearing account first",
+    noConnectionBody:
+      "A link charges through your own clearing account. Connect Grow and verify the connection — it takes a few minutes.",
+    noConnectionCta: "Connect a clearing account",
+
+    documentProblemsOne: "1 payment is waiting for its invoice",
+    documentProblemsMany: "{n} payments are waiting for their invoice",
+    documentProblemsBody:
+      "The money was received. Open the link to see why the invoice was not issued, fix it, and press Retry.",
+
+    kind: {
+      one_time: "One-time",
+      reusable: "Reusable",
+    },
+    paidCountOne: "1 payment",
+    paidCountMany: "{n} payments",
+
+    columns: {
+      kind: "Kind",
+      title: "For",
+      customer: "Customer",
+      amount: "Amount",
+      status: "Status",
+      created: "Created",
+    },
+    status: {
+      active: "Active",
+      paid: "Paid",
+      inactive: "Closed",
+      expired: "Expired",
+      archived: "Archived",
+    },
+    needsAttention: "Needs review",
+
+    builder: {
+      newTitle: "New payment link",
+      editTitle: "Edit link",
+      kindLabel: "Link type",
+      kindOneTime: "One-time",
+      kindOneTimeHelp: "For one client and one debt. Closes once it is paid.",
+      kindReusable: "Reusable",
+      kindReusableHelp:
+        "A fixed price for a service you sell again and again, like a consultation. Send it to every client — each payment gets its own invoice.",
+      kindFixed: "The link type is set when the link is created and cannot be changed.",
+      reusableNoCustomer:
+        "A reusable link is for anyone, so each payer enters their own details.",
+      titleLabel: "What it is for",
+      titleHelp: "Shown to the client, and used as the invoice line.",
+      descriptionLabel: "Description",
+      descriptionHelp: "Optional. Shown on the payment page only.",
+      amountLabel: "Amount including VAT",
+      amountHelp: "The final amount your client pays.",
+      vatInclusive: "The amount includes VAT",
+      vatInclusiveHelp: "Turn off if you do not charge VAT (Osek Patur).",
+      net: "Before VAT",
+      vat: "VAT",
+      total: "To pay",
+      installmentsLabel: "Number of payments",
+      installmentsHelp:
+        "The ceiling. Your client chooses on the payment page how many payments to make, up to this number.",
+      installmentsOne: "Single payment",
+      installmentsUpTo: "Up to {n} payments",
+      installmentApprox: "about {amount} each",
+      customerLabel: "Who it is for",
+      customerHelp:
+        "The customer's name and phone are filled in for them — your client only presses Pay.",
+      customerNone: "No customer — the client enters their own details",
+      customerMissingPhone:
+        "This customer has no mobile number or full name saved. They will be asked for them on the payment page.",
+      customerNoEmail:
+        "This customer has no email saved, so we cannot send them the invoice automatically.",
+      autoIssueLabel: "Issue and email a tax invoice-receipt automatically",
+      autoIssueHelp:
+        "Once your client pays, a tax invoice-receipt (a receipt, for an Osek Patur) is issued in your name and emailed to them.",
+      methodsLabel: "Payment methods",
+      methodsHelp: "Limited to what is enabled on your clearing account.",
+      advanced: "More settings",
+      expiresLabel: "Link valid until",
+      expiresHelp: "Optional. After this date the link closes.",
+      localeLabel: "Payment page language",
+      thankYouLabel: "Thank-you note",
+      thankYouHelp: "Optional. Shown to your client after they pay.",
+      internalNoteLabel: "Internal note",
+      internalNoteHelp: "Only you see this.",
+      save: "Create link",
+      saveEdit: "Save",
+      saving: "Saving…",
+      paidLocked:
+        "This link has been paid, so its amount, VAT and payments are locked. Only the internal note can change.",
+      preview: "Preview",
+    },
+
+    errors: {
+      title_required: "Say what the payment is for.",
+      title_too_long: "The title is too long (120 characters at most).",
+      amount_invalid: "Enter a positive amount, with at most two decimal places.",
+      amount_too_large: "That amount is too large for a single link.",
+      installments_invalid: "The number of payments must be between 1 and 12.",
+      expiry_in_past: "That date has already passed.",
+      customer_not_found: "That customer was not found.",
+      reusable_has_customer: "A reusable link cannot belong to a single customer.",
+      no_connection: "No clearing account is connected.",
+      not_found: "That link was not found.",
+      generic: "Something went wrong. Try again.",
+    },
+
+    share: {
+      heading: "Send to your client",
+      copy: "Copy link",
+      copied: "Copied",
+      whatsapp: "WhatsApp",
+      email: "Email",
+      qr: "QR code",
+      open: "Open payment page",
+      whatsappText: "Hi, here is the payment link for {title}: {url}",
+      emailSubject: "Payment link: {title}",
+      emailBody: "Hi,\n\nHere is the payment link for {title}:\n{url}\n\nThank you,\n{seller}",
+    },
+
+    detail: {
+      activity: "Activity",
+      activityEmpty: "Nobody has started a payment yet.",
+      date: "When",
+      payer: "Payer",
+      amount: "Amount",
+      method: "Method",
+      status: "Payment",
+      document: "Invoice",
+      close: "Close link",
+      reopen: "Reopen",
+      archive: "Archive",
+      archiveConfirm: "Archive this link? It will stop working. Its payments are kept.",
+      retry: "Retry",
+      retrying: "Issuing…",
+      retryIssued: "Invoice issued.",
+      retryStillBlocked: "Still can't issue it: {reason}",
+      documentLink: "Invoice {number}",
+      back: "Back to links",
+    },
+
+    reasons: {
+      documents_locked:
+        "Tax documents can't be issued until the Tax Authority approves this software. It will be issued once issuing opens — press Retry then.",
+      shaam_refused:
+        "The Tax Authority refused an allocation number. Open the draft to choose how to continue.",
+      customer_tax_id_required:
+        "This amount needs an allocation number, and the payer has no dealer number saved. Add it to the customer and retry.",
+      zero_vat_unconfirmed:
+        "A zero-VAT invoice from a business that charges VAT. Check the link's VAT setting.",
+      reverse_charge_blocked: "Waiting on the client's reverse-charge consent.",
+      date_order:
+        "The invoice date would come before the last document in the series. Issue it by hand.",
+      issuer_not_ready:
+        "Business details are incomplete (legal name, dealer number or address). Complete them and retry.",
+      payment_line_invalid: "The payment line failed validation. Issue the invoice by hand.",
+      draft_gone: "This payment's draft was deleted. Issue the invoice by hand.",
+      page_gone: "This payment's link no longer exists. Issue the invoice by hand.",
+      transient: "A temporary error while issuing. It will be retried automatically.",
+      delivery_queued:
+        "Waiting for the Tax Authority's allocation number — it will be emailed to the payer automatically.",
+      delivery_no_email: "The payer left no email — send them the invoice yourself.",
+      delivery_failed: "The email didn't go out — send the invoice from the document page.",
+    },
+    attempt: {
+      created: "Started",
+      redirected: "Paying",
+      paid: "Paid",
+      failed: "Failed",
+      expired: "Expired",
+      amount_mismatch: "Amount mismatch",
+      superseded: "Charged twice",
+    },
+    document: {
+      pending: "Awaiting issue",
+      issued: "Issued",
+      failed: "Issue failed",
+      blocked: "Blocked",
+      skipped: "Not issued",
+    },
+  },
+
+  payPage: {
+    forCustomer: "For {name}",
+    from: "From {seller}",
+    includesVat: "Includes VAT {vat}",
+    noVat: "No VAT",
+    installmentsUpTo: "You can pay in up to {n} payments",
+    payerHeading: "Your details",
+    nameLabel: "Full name",
+    phoneLabel: "Mobile phone",
+    phoneHint: "Required by the payment provider.",
+    emailLabel: "Email",
+    emailHint: "We will send your invoice here.",
+    pay: "Pay",
+    paying: "Taking you to secure payment…",
+    secured: "You pay on the payment provider's secure page. Your card details never reach us.",
+    payerInvalid: "Check your details: first and last name, and an Israeli mobile number.",
+    providerRefused: "We could not open the payment page. Try again in a moment.",
+    tooMany: "Too many attempts. Try again in a minute.",
+    cancelled: "The payment was not completed. You can try again.",
+    notFoundTitle: "Link not found",
+    notFoundBody: "It may have been mistyped. Ask the business for a new link.",
+    paidTitle: "This link has already been paid",
+    paidBody: "If you received it again by mistake, there is nothing to do.",
+    inactiveTitle: "This payment page is closed",
+    inactiveBody: "The business closed it. Contact them for a new link.",
+    expiredTitle: "This link has expired",
+    expiredBody: "Contact the business for a new link.",
+    unavailableTitle: "Payments are not available right now",
+    unavailableBody: "This business cannot take payments at the moment. Try again later.",
+    doneTitle: "Payment received",
+    doneBody: "Thank you! We received {amount}.",
+    invoiceSoon: "A tax invoice-receipt will be sent to {email} within a few minutes.",
+    invoiceNoEmail: "The business will send you the invoice.",
+    doneUnconfirmed: "Your payment was received and is still being confirmed with the payment provider. There is no need to pay again.",
+    poweredBy: "Payment link created with InvoLoops",
+    sandboxBanner: "Test page — no real money is charged here.",
+    privacy: "Privacy",
+    terms: "Terms",
+    accessibility: "Accessibility",
   },
 
 };

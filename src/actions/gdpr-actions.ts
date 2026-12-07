@@ -11,6 +11,7 @@ import {
 import bcrypt from "bcryptjs";
 import { deleteFile } from "@/lib/storage";
 import { resolveStorageKeyFromFileUrl } from "@/lib/storage-key";
+import { deleteImportsForUser } from "@/lib/customers/import/job";
 import { getDictionary } from "@/lib/i18n/server";
 
 /**
@@ -360,6 +361,20 @@ export async function purgeUserNow(
     }
   } catch (err) {
     console.error("[gdpr] Failed to enumerate invoice files", err);
+  }
+
+  // Customer-import files (uploaded customer lists, failed-rows files) are
+  // keyed only by job rows that the user delete cascades away, so a file
+  // left behind now could never be found again. Keep the user row and let
+  // the scheduled-deletion cron retry instead.
+  try {
+    if (!(await deleteImportsForUser(userId))) {
+      console.error("[gdpr] Some customer-import files could not be deleted; will retry", userId);
+      return { outcome: "failed", deletedFiles, deletedUserRow: false };
+    }
+  } catch (err) {
+    console.error("[gdpr] Failed to delete customer-import files; will retry", userId, err);
+    return { outcome: "failed", deletedFiles, deletedUserRow: false };
   }
 
   try {

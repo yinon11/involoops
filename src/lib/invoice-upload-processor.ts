@@ -16,6 +16,7 @@ import {
   extractionRules,
   auditLog,
 } from "@/db/schema";
+import type { InvoiceSource } from "@/db/schema/invoices";
 import { eq, and, sql } from "drizzle-orm";
 import { processInvoice } from "@/lib/extraction/pipeline";
 import type { VendorRule } from "@/types/vendor";
@@ -171,6 +172,8 @@ export async function insertInvoiceFromUploadedBuffer(params: {
    * through unchanged — don't re-read from env here.
    */
   anthropicApiKey: string | null;
+  /** Which intake is running. Stored on the row; see `invoiceSourceEnum`. */
+  source: InvoiceSource;
 }): Promise<
   | {
       ok: true;
@@ -192,6 +195,7 @@ export async function insertInvoiceFromUploadedBuffer(params: {
     vendorInfos,
     vendorRules,
     anthropicApiKey,
+    source,
   } = params;
 
   const fileHash = crypto
@@ -341,6 +345,7 @@ export async function insertInvoiceFromUploadedBuffer(params: {
         extractedText: sanitizePostgresText(result.rawText),
         extractionMethod: result.method as "text" | "vision" | "manual",
         extractionConfidence: String(result.confidence),
+        source,
         vendorId,
         suggestedVendorName,
         addedMonth,
@@ -430,7 +435,8 @@ export async function processZipArchive(
   zipBuffer: Buffer,
   userId: string,
   ctx: ExtractionContext,
-  planLimit: number
+  planLimit: number,
+  source: InvoiceSource
 ): Promise<ZipProcessResult> {
   const parsed = await parseZipInvoiceCandidates(zipBuffer);
   const candidates = parsed.map(({ name, data }) => ({
@@ -480,6 +486,7 @@ export async function processZipArchive(
         vendorInfos: ctx.vendorInfos,
         vendorRules: ctx.vendorRules,
         anthropicApiKey: ctx.anthropicApiKey,
+        source,
       });
 
       if (!r.ok) {
@@ -545,8 +552,14 @@ export async function splitPdfIntoSubInvoices(params: {
   sourceBuffer: Buffer;
   sourceFileName: string;
   ctx: ExtractionContext;
+  /**
+   * The parent invoice's own source. The children are the same document
+   * arriving the same way, so they inherit it rather than claiming to be
+   * web uploads because a web action did the splitting.
+   */
+  source: InvoiceSource;
 }): Promise<InvoiceSplitResult> {
-  const { userId, sourceBuffer, sourceFileName, ctx } = params;
+  const { userId, sourceBuffer, sourceFileName, ctx, source } = params;
 
   const { pageCount, pages } = await extractPerPageText(sourceBuffer);
 
@@ -610,6 +623,7 @@ export async function splitPdfIntoSubInvoices(params: {
         vendorInfos: ctx.vendorInfos,
         vendorRules: ctx.vendorRules,
         anthropicApiKey: ctx.anthropicApiKey,
+        source,
       });
 
       if (!r.ok) {

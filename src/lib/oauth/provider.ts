@@ -1,3 +1,4 @@
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import { createServer, type IncomingMessage } from "node:http";
 import { eq } from "drizzle-orm";
 import { errors, Provider } from "oidc-provider";
@@ -155,7 +156,7 @@ function createProvider(): Provider {
         where: eq(users.id, id),
         columns: { id: true, email: true, name: true },
       });
-      if (!user) return undefined;
+      if (!user || isBlockedAccount(user.id)) return undefined;
       return {
         accountId: user.id,
         async claims() {
@@ -186,7 +187,7 @@ function createProvider(): Provider {
 /**
  * The pre-registered confidential client is validated before this runs.
  * Clients created afterwards (dynamic registration and later updates) may
- * only use the Claude callback or a loopback `/callback`.
+ * only use the Claude or ChatGPT callback, or a loopback `/callback`.
  */
 function restrictDynamicRedirects(provider: Provider): void {
   const Schema = (

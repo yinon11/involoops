@@ -1,9 +1,8 @@
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { getPublicOrigin } from "@/lib/mcp/public-origin";
-import { verifyMcpBearer } from "@/lib/mcp/auth";
+import { verifyMcpBearer, withRequestUserAgent } from "@/lib/mcp/auth";
 import { oauthConfigured } from "@/lib/oauth/config";
 import { SCOPES } from "@/lib/api/scopes";
-import { registerInvoloopsTools } from "@/lib/mcp/tools";
+import { mcp } from "@/lib/mcp/handler";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,36 +24,6 @@ export const dynamic = "force-dynamic";
  * do not pollute the global `Request` type with MCP `auth` — that conflicts
  * with Auth.js middleware typing.
  */
-
-const INSTRUCTIONS =
-  "InvoLoops MCP server. Users connect by signing in to their InvoLoops account (OAuth). " +
-  "API keys (Settings → API Keys) are also supported for direct API use. " +
-  "For business health / expenses / overspend questions start with " +
-  "get_business_status (needs invoices:read), then get_spend_by_vendor or " +
-  "get_spend_insights, and list_inbound_invoices to drill down. " +
-  "For issuing invoices: create_outbound_invoice_draft → " +
-  "update_outbound_invoice_draft (fix before issue) → " +
-  "issue_outbound_invoice → send_outbound_invoice (outbound:* scopes). " +
-  "Unwanted drafts: delete_outbound_invoice_draft (outbound:write; drafts only). " +
-  "Reverse an issued invoice: issue_outbound_credit_note (outbound:issue). " +
-  "Other tools cover customers, templates, vendors list, and me/business entity.";
-
-const mcp = createMcpHandler(
-  () => {
-    const server = new McpServer(
-      { name: "InvoLoops", version: "1.0.0" },
-      { instructions: INSTRUCTIONS },
-    );
-    registerInvoloopsTools(server);
-    return server;
-  },
-  {
-    legacy: "stateless",
-    onerror: (err) => {
-      console.error("[mcp]", err);
-    },
-  },
-);
 
 async function handle(req: Request): Promise<Response> {
   const authHeader = req.headers.get("authorization");
@@ -92,7 +61,7 @@ async function handle(req: Request): Promise<Response> {
     );
   }
 
-  return mcp.fetch(req, { authInfo });
+  return mcp.fetch(req, { authInfo: withRequestUserAgent(authInfo, req) });
 }
 
 export { handle as GET, handle as POST };

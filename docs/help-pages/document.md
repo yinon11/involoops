@@ -1,0 +1,4 @@
+# Sales document page (page key: document, route /outbound/<id>)
+Purpose: one sales document. Draft: review, then Issue (doc-issue); the confirmation dialog (doc-confirm-issue) assigns the number. Status shows at doc-status. Issued: Download PDF; Send or Resend by email to the customer; Issue Receipt ("הפק קבלה") to record a payment against a tax invoice, with a history of receipts received; Credit invoice to reverse it; Cancel document; for a proforma, Convert to Tax Invoice. A signature block shows that the PDF is digitally signed. A draft can also be discarded. A reverse-charge panel may appear for foreign customers. Issued documents are locked.
+If issuing stops on the Tax Authority, the amount is above the threshold and the business is not connected: go to ITA.
+Go next: outbound, collections, ita.

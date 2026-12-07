@@ -12,6 +12,7 @@ import {
   users,
 } from "@/db/schema";
 import { sendTeamInvitationEmail } from "@/lib/email/team-invite";
+import { guardUserEmailSend } from "@/lib/email/send-guard";
 import { sanitizeCapabilities } from "@/lib/team/capabilities";
 import { getDictionary } from "@/lib/i18n/server";
 
@@ -117,6 +118,16 @@ export async function createTeamInvitation(
     })
     .returning({ id: accountInvitations.id });
 
+  const allowed = await guardUserEmailSend({
+    userId: me.userId,
+    documentId: null,
+    userText: [ownerRow.name ?? ""],
+  });
+  if (!allowed.ok) {
+    revalidatePath("/settings");
+    return { ok: false, error: allowed.error };
+  }
+
   const sent = await sendTeamInvitationEmail({
     to: email,
     token,
@@ -177,6 +188,13 @@ export async function resendTeamInvitation(
     .update(accountInvitations)
     .set({ expiresAt })
     .where(eq(accountInvitations.id, invite.id));
+
+  const allowed = await guardUserEmailSend({
+    userId: me.userId,
+    documentId: null,
+    userText: [ownerRow.name ?? ""],
+  });
+  if (!allowed.ok) return { ok: false, error: allowed.error };
 
   const sent = await sendTeamInvitationEmail({
     to: invite.email,

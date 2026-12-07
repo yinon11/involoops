@@ -70,9 +70,10 @@ Single-resource responses include the resource fields directly.
 |---|---|---|
 | 400 | `bad_request`, `malformed_json` | Body unparseable / wrong shape |
 | 401 | `missing_credentials`, `invalid_key`, `expired_key` | Auth |
-| 403 | `missing_scope`, `ip_not_allowed`, `tenant_mismatch` | Authorized but not allowed |
+| 403 | `missing_scope`, `live_mode_required`, `ip_not_allowed`, `tenant_mismatch` | Authorized but not allowed |
 | 404 | `not_found` | Resource missing or not visible to this key |
 | 409 | `conflict`, `period_locked`, `document_immutable`, `idempotency_replay_mismatch` | State conflict |
+| 413 | `payload_too_large` | JSON body over 8 MB |
 | 415 | `unsupported_media_type` | Content-Type wrong |
 | 422 | `validation_failed`, `currency_mismatch`, `customer_required`, `cannot_void_document_type` | Business validation |
 | 426 | `tls_required` | Plain HTTP |

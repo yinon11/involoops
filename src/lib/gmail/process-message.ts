@@ -26,9 +26,8 @@ import {
   inboundEmailLog,
   invoices as invoicesTable,
   vendors as vendorsTable,
-  authorizedSenderEmails,
 } from "@/db/schema";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   sendInvoiceScanConfirmation,
   type ScannedInvoiceSummary,
@@ -61,6 +60,7 @@ import {
 } from "@/lib/file-validation";
 import { checkUsageLimit, tryReserveInvoiceSlot } from "@/lib/usage";
 import { notifyIntakeFailure } from "@/lib/email/intake-failure-notify";
+import { findUserIdBySenderAddress } from "@/lib/gmail/recognized-sender";
 
 export type InboundOutcome =
   | "accepted"
@@ -418,31 +418,9 @@ async function resolveUser(params: {
       if (row[0]?.id) return row[0].id;
     }
   }
-  // Fallback: From: matches a registered email exactly (case-insensitive
-  // — emails are stored lowercase already at signup, but defend anyway).
+  // Fallback: From: matches a registered email or a verified additional sender.
   if (params.fromAddress) {
-    const row = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(sql`lower(${users.email}) = ${params.fromAddress.toLowerCase()}`)
-      .limit(1);
-    if (row[0]?.id) return row[0].id;
-
-    // Fallback #2: From: matches a VERIFIED additional sender the user added
-    // (Settings → Email forwarding). Ranked below the owner's own email so a
-    // real account always wins — that ordering is why no signup-time check is
-    // needed. See src/db/schema/authorized-sender-emails.ts.
-    const authorized = await db
-      .select({ ownerUserId: authorizedSenderEmails.ownerUserId })
-      .from(authorizedSenderEmails)
-      .where(
-        and(
-          sql`lower(${authorizedSenderEmails.email}) = ${params.fromAddress.toLowerCase()}`,
-          isNotNull(authorizedSenderEmails.verifiedAt),
-        ),
-      )
-      .limit(1);
-    if (authorized[0]?.ownerUserId) return authorized[0].ownerUserId;
+    return findUserIdBySenderAddress(params.fromAddress);
   }
   return null;
 }
@@ -485,7 +463,13 @@ async function processOneAttachment(params: {
 
   if (isZipFileName(att.filename)) {
     try {
-      const result = await processZipArchive(buffer, userId, ctx, planLimit);
+      const result = await processZipArchive(
+        buffer,
+        userId,
+        ctx,
+        planLimit,
+        "email",
+      );
       return {
         invoiceIds: result.invoices.map((i) => i.id),
         error: result.errors.length
@@ -525,6 +509,7 @@ async function processOneAttachment(params: {
     vendorInfos: ctx.vendorInfos,
     vendorRules: ctx.vendorRules,
     anthropicApiKey: ctx.anthropicApiKey,
+    source: "email",
   });
 
   if (!result.ok) {

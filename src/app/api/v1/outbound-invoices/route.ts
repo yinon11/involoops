@@ -86,6 +86,11 @@ export async function POST(req: NextRequest) {
           notes: body.notes ?? null,
           payments: body.payments,
           referencesDocumentId: body.references_document_id ?? null,
+          origin: {
+            via: ctx.credential === "device" ? "mobile_app" : "api",
+            userAgent: req.headers.get("user-agent"),
+            client: ctx.apiKey.name,
+          },
         });
         return { status: 201, body: serializeOutboundInvoice(row) };
       } catch (err) {

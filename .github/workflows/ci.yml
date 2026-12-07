@@ -49,6 +49,17 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Measures the switch thumb against its track in both reading
+      # directions. A transform is physical and does not flip with `dir`,
+      # which is invisible in English and broken in Hebrew.
+      - name: Verify switch renders correctly in RTL
+        run: npx tsx scripts/verify-rtl-switch.tsx
+
+      # Parser, encodings, header mapping, ID checksum, dedupe and the
+      # failed-rows CSV escaping for the bulk customer import.
+      - name: Customer import unit tests
+        run: npm run test:customer-import
+
   # The verify harnesses. The reconciliation one is the reason this job
   # exists: it checks a SQL predicate, which is exactly the kind of thing
   # that keeps composing cleanly while matching the wrong rows.
@@ -104,13 +115,47 @@ jobs:
         env:
           NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
 
+      - name: Verify help-agent action allowlist and tickets
+        run: npx tsx scripts/verify-help-actions.ts
+        env:
+          NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
+
       - name: Verify PCN874 file (needs the database)
         run: npx tsx scripts/verify-pcn874.ts
 
       - name: Verify sandbox mock outcomes (needs the database)
         run: npx tsx scripts/verify-sandbox-mock.ts
 
+      - name: Verify the API-key auth-failure brake (needs the database)
+        run: npx tsx scripts/verify-auth-failure-brake.ts
+
       - name: Verify void and delete rules (needs the database)
         run: npx tsx scripts/verify-cancellation-rules.ts
+        env:
+          NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
+
+      # The money logic behind payment links: that a callback body is never
+      # trusted for an amount, that a one-time link is consumed exactly once,
+      # that a reusable one never is, and that a Grow retry is a no-op. The
+      # provider is a fake adapter, so this needs no Grow account.
+      - name: Verify payment settlement (needs the database)
+        run: npx tsx scripts/verify-payment-settlement.ts
+        env:
+          NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
+
+      # Payment → document: exactly one tax document per payment across
+      # retries, crashes and concurrent runs, and the receipt itself checked
+      # by the real draft validators. Issue/send are faked: they need a
+      # signing key, PDF rendering, archive storage and SHAAM.
+      - name: Verify payment issuance (needs the database)
+        run: npx tsx scripts/verify-payment-issuance.ts
+        env:
+          NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
+
+      # Bulk customer import end to end: Skip/Update dedupe, tenant
+      # isolation, the job lease and resume, the 5,000-row timing, the bulk
+      # API's per-item results and the 7-day purge. Storage is in memory.
+      - name: Verify customer import (needs the database)
+        run: npx tsx scripts/verify-customer-import.ts
         env:
           NODE_OPTIONS: --require ./scripts/stub-server-only.cjs

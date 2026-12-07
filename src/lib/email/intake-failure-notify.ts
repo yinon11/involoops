@@ -1,7 +1,9 @@
 /**
  * Notify the account owner and the email sender when Gmail invoice intake
  * fails. Owner alerts are deduped to at most one per Israel calendar day;
- * senders get a notice for each failed message.
+ * senders get a notice for each failed message, but only when Involoops
+ * recognises their address (see `./intake-reply-policy`). Anyone else is
+ * ignored.
  */
 
 import { db } from "@/db";
@@ -10,7 +12,9 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { isLocale } from "@/lib/i18n/config";
 import { todayInIsrael, israelDateString } from "@/lib/datetime/today";
 import { getInboxAddress } from "@/lib/gmail/client";
+import { findUserIdBySenderAddress } from "@/lib/gmail/recognized-sender";
 import { sendInvoiceIntakeFailureEmail } from "./transactional";
+import { senderToReplyTo } from "./intake-reply-policy";
 
 const TEMPLATE_CODE = "invoice-intake-failure";
 
@@ -300,15 +304,6 @@ async function resolveFailureCopy(params: {
   };
 }
 
-function isReplyableSenderAddress(address: string | null | undefined): address is string {
-  if (!address) return false;
-  const lower = address.toLowerCase();
-  if (lower === getInboxAddress().toLowerCase()) return false;
-  if (lower.startsWith("noreply") || lower.startsWith("no-reply")) return false;
-  if (lower.includes("mailer-daemon") || lower.includes("postmaster@")) return false;
-  return true;
-}
-
 /** Start of the current Israel civil day (UTC instant). */
 function startOfIsraelDay(now = new Date()): Date {
   const day = todayInIsrael();
@@ -435,7 +430,7 @@ export interface IntakeFailureNotifyParams {
 }
 
 /**
- * Best-effort alerts to owner (≤1/day) and sender (each failure).
+ * Best-effort alerts to owner (≤1/day) and recognised sender (each failure).
  * Never throws.
  */
 export async function notifyIntakeFailure(
@@ -467,9 +462,12 @@ export async function notifyIntakeFailure(
       }
     }
 
-    const sender = isReplyableSenderAddress(params.fromAddress)
-      ? params.fromAddress.trim()
-      : null;
+    const sender = await senderToReplyTo({
+      fromAddress: params.fromAddress,
+      inboxAddress: getInboxAddress(),
+      isRecognized: async (address) =>
+        (await findUserIdBySenderAddress(address)) !== null,
+    });
     if (!sender) return;
 
     const senderLower = sender.toLowerCase();

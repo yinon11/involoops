@@ -23,6 +23,11 @@ export interface SendInvoiceEmailParams {
     contentType: string;
   }[];
   replyTo?: string;
+  /**
+   * Hidden copy. Delivered the same raw message, attachment included.
+   * Omitted from the headers the customer receives.
+   */
+  bcc?: string;
 }
 
 export type SendInvoiceEmailResult =
@@ -64,6 +69,11 @@ export async function sendInvoiceEmail(
   }
 
   const replyTo = resolveReplyToAddress(params.replyTo);
+  const bcc = params.bcc?.trim() ?? "";
+  const bccAddress =
+    bcc && isValidEmailAddress(bcc) && bcc.toLowerCase() !== to.toLowerCase()
+      ? bcc
+      : undefined;
 
   const raw = buildRawMimeMessage({
     from: formatMailboxAddress(fromMailbox),
@@ -79,7 +89,10 @@ export async function sendInvoiceEmail(
     const result = await client.send(
       new SendEmailCommand({
         FromEmailAddress: fromMailbox.email,
-        Destination: { ToAddresses: [to] },
+        Destination: {
+          ToAddresses: [to],
+          ...(bccAddress ? { BccAddresses: [bccAddress] } : {}),
+        },
         ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
         Content: { Raw: { Data: raw } },
         ConfigurationSetName:

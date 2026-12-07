@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 
-export const alt = "InvoLoops — Free invoicing and business insights";
+export const alt = "InvoLoops — Issue invoices effortlessly with your own personal AI";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -94,7 +94,7 @@ export default function OpenGraphImage() {
               maxWidth: 900,
             }}
           >
-            Free invoicing. Full business insights.
+            Issue invoices effortlessly with your own personal AI
           </span>
           <span
             style={{
@@ -104,7 +104,7 @@ export default function OpenGraphImage() {
               lineHeight: 1.3,
             }}
           >
-            ITA allocation numbers · Spend per vendor · Open source
+            Registered with the Israel Tax Authority · Free · Connect in 3 clicks
           </span>
           <span
             style={{
@@ -115,7 +115,7 @@ export default function OpenGraphImage() {
               maxWidth: 700,
             }}
           >
-            Issue invoices for free, and see where every shekel goes
+            Tell Claude what you need, and the invoice goes out
           </span>
         </div>
       </div>

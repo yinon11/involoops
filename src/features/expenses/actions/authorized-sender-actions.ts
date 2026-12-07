@@ -9,6 +9,7 @@ import { users, authorizedSenderEmails } from "@/db/schema";
 import { auth } from "@/auth";
 import { isValidEmailAddress } from "@/lib/email/address";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { guardUserEmailSend } from "@/lib/email/send-guard";
 import { sendAuthorizedSenderVerificationEmail } from "@/lib/email/transactional";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 
@@ -62,6 +63,7 @@ export async function listAuthorizedSendersAction(): Promise<AuthorizedSenderVie
 }
 
 async function issueAndSend(params: {
+  userId: string;
   rowId: string;
   to: string;
   ownerName: string | null;
@@ -74,6 +76,13 @@ async function issueAndSend(params: {
     .update(authorizedSenderEmails)
     .set({ token, expiresAt })
     .where(eq(authorizedSenderEmails.id, params.rowId));
+
+  const allowed = await guardUserEmailSend({
+    userId: params.userId,
+    documentId: null,
+    userText: [params.ownerName ?? ""],
+  });
+  if (!allowed.ok) return allowed;
 
   const sent = await sendAuthorizedSenderVerificationEmail({
     to: params.to,
@@ -189,6 +198,7 @@ export async function addAuthorizedSenderAction(
   }
 
   const result = await issueAndSend({
+    userId: user.id,
     rowId,
     to: email,
     ownerName: user.name,
@@ -237,6 +247,7 @@ export async function resendAuthorizedSenderAction(
 
   const locale = await getLocale();
   const result = await issueAndSend({
+    userId: user.id,
     rowId: row.id,
     to: row.email,
     ownerName: user.name,

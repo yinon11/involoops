@@ -86,6 +86,62 @@ export async function enforceRateLimit(
 }
 
 /**
+ * Check a bucket **without** recording a hit.
+ *
+ * `enforceRateLimit` checks and records in one call, which is what you want
+ * for a limiter on an action: every attempt is one of the allowance. A brake
+ * that is meant to count only *failures* needs the two separated — otherwise
+ * every successful request spends the failure budget, and a caller doing
+ * ordinary work is told its credentials are wrong when they are not.
+ *
+ * Pair with `recordRateLimitHit`.
+ */
+export async function peekRateLimit(
+  key: string,
+  max: number,
+  windowSec: number,
+): Promise<RateLimitResult> {
+  const now = Date.now();
+  sweep(now);
+
+  const windowMs = windowSec * 1_000;
+  const bucket = BUCKETS.get(key);
+  if (!bucket) return { ok: true, retryAfter: 0, remaining: max };
+
+  const cutoff = now - windowMs;
+  while (bucket.hits.length > 0 && bucket.hits[0] < cutoff) {
+    bucket.hits.shift();
+  }
+
+  if (bucket.hits.length >= max) {
+    const oldest = bucket.hits[0];
+    const retryAfter = Math.max(1, Math.ceil((oldest + windowMs - now) / 1_000));
+    return { ok: false, retryAfter, remaining: 0 };
+  }
+  return { ok: true, retryAfter: 0, remaining: max - bucket.hits.length };
+}
+
+/** Record one hit against a bucket. The counterpart to `peekRateLimit`. */
+export async function recordRateLimitHit(
+  key: string,
+  windowSec: number,
+): Promise<void> {
+  const now = Date.now();
+  sweep(now);
+
+  let bucket = BUCKETS.get(key);
+  if (!bucket) {
+    bucket = { hits: [] };
+    BUCKETS.set(key, bucket);
+  }
+  const cutoff = now - windowSec * 1_000;
+  while (bucket.hits.length > 0 && bucket.hits[0] < cutoff) {
+    bucket.hits.shift();
+  }
+  bucket.hits.push(now);
+}
+
+/**
  * Best-effort client IP from a Next.js request. Falls back to "unknown".
  * X-Forwarded-For is spoofable but it's the standard behind reverse proxies.
  */

@@ -7,6 +7,17 @@
  * issued, that number must not appear on the page or the PDF. It would
  * read as a finished invoice.
  */
+/** Placeholder printed until a document is issued. The first 8 id characters. */
+export function draftDocumentLabel(id: string): string {
+  return `DRAFT-${id.slice(0, 8)}`;
+}
+
+/**
+ * Header on `GET /api/invoice-pdf`. The open page reads it so the preview
+ * can keep showing the file that just went out.
+ */
+export const INVOICE_PDF_KIND_HEADER = "X-Invoice-Pdf-Kind";
+
 export function displayDocumentNumber(doc: {
   id: string;
   status: string | null | undefined;
@@ -15,5 +26,21 @@ export function displayDocumentNumber(doc: {
   if ((doc.status ?? "draft") !== "draft" && doc.formattedNumber) {
     return doc.formattedNumber;
   }
-  return `DRAFT-${doc.id.slice(0, 8)}`;
+  return draftDocumentLabel(doc.id);
+}
+
+/**
+ * A send composed on the draft screen still names the document
+ * `DRAFT-<id prefix>`. Swap that placeholder for the fiscal number
+ * before the message leaves. Text that never used the placeholder
+ * is left as the sender wrote it.
+ */
+export function withIssuedDocumentNumber(
+  text: string,
+  documentId: string,
+  formattedNumber: string,
+): string {
+  const label = draftDocumentLabel(documentId);
+  if (!formattedNumber || formattedNumber === label) return text;
+  return text.split(label).join(formattedNumber);
 }

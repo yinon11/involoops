@@ -1,4 +1,8 @@
-import { enforceRateLimit } from "@/lib/rate-limit";
+import {
+  enforceRateLimit,
+  peekRateLimit,
+  recordRateLimitHit,
+} from "@/lib/rate-limit";
 
 /**
  * Per-API-key rate limits. Burst + sustained. See
@@ -74,11 +78,46 @@ export async function enforceApiKeyLimits(
  * triggers a temporary freeze. Slows credential-stuffing without
  * locking out a legitimate caller after a one-off typo.
  */
-export async function enforceAuthFailureBrake(
+const AUTH_FAIL_MAX = 10;
+const AUTH_FAIL_WINDOW_SEC = 60;
+
+function authFailKey(publicId: string): string {
+  return `apikey:auth_fail:${publicId}`;
+}
+
+/**
+ * Is this key's public id currently braked for repeated auth failures?
+ *
+ * Checks without consuming the allowance. It replaced a version that used
+ * `enforceRateLimit`, which records a hit on every call — so ten *successful*
+ * requests exhausted the failure budget and the eleventh was refused with
+ * "too many failed authentication attempts". That capped every API key and
+ * every MCP session at ten requests a minute, well under the documented
+ * 60/second burst, and blamed the caller's credentials for it.
+ *
+ * Only genuine authentication failures count now, via `recordAuthFailure`.
+ */
+export async function checkAuthFailureBrake(
   publicId: string,
 ): Promise<{ ok: boolean; retryAfter: number }> {
-  const r = await enforceRateLimit(`apikey:auth_fail:${publicId}`, 10, 60);
+  const r = await peekRateLimit(
+    authFailKey(publicId),
+    AUTH_FAIL_MAX,
+    AUTH_FAIL_WINDOW_SEC,
+  );
   return { ok: r.ok, retryAfter: r.retryAfter };
+}
+
+/**
+ * Count one failed authentication against this public id.
+ *
+ * Call for a credential that did not verify — unknown, revoked, expired,
+ * wrong mode, wrong secret. **Not** for a valid key that merely lacks a
+ * scope: those credentials authenticated fine, and charging authorization
+ * failures to this brake would let a misconfigured client lock itself out.
+ */
+export async function recordAuthFailure(publicId: string): Promise<void> {
+  await recordRateLimitHit(authFailKey(publicId), AUTH_FAIL_WINDOW_SEC);
 }
 
 export function rateLimitHeaders(

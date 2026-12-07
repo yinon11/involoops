@@ -10,6 +10,7 @@ import { PaymentBlock } from "@/features/generator/components/outbound/payment-b
 import { BankDetailsBlock } from "@/features/generator/components/outbound/bank-details-block";
 import { InvoiceTotalsFooter } from "@/features/generator/components/templates/invoice-totals-footer";
 import { AllocationNumberLine } from "@/features/generator/components/templates/allocation-number-line";
+import { previewFontFamily } from "@/features/generator/components/templates/preview-fonts";
 
 const labels = {
   en: {
@@ -69,7 +70,7 @@ export function BoldTemplate({ config, invoice }: TemplateRendererProps) {
     <div
       dir={dir}
       className="bg-white text-gray-900"
-      style={{ fontFamily: lang === "he" ? "'Heebo', sans-serif" : "inherit" }}
+      style={{ fontFamily: previewFontFamily(config.fontId, lang) }}
     >
       <header
         className="-mx-8 -mt-8 px-8 py-8 text-white"

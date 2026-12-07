@@ -18,10 +18,24 @@ const HEEBO_PATH = join(process.cwd(), "src/app/[locale]/_landing/fonts/Heebo-Bo
 const HEBREW = /[\u0590-\u05FF]/;
 
 /**
+ * Lays one word out for left-to-right drawing: its Hebrew and non-Hebrew runs
+ * swap order, and only the Hebrew runs are reversed, so a mixed word such as
+ * "ה־AI" or "ב־3" draws as "AI־ה" / "3־ב" rather than "IA־ה".
+ */
+function visualWord(word: string) {
+  const runs = word.match(/[\u0590-\u05FF]+|[^\u0590-\u05FF]+/g) ?? [];
+  if (!runs.some((run) => HEBREW.test(run))) return word;
+  return runs
+    .reverse()
+    .map((run) => (HEBREW.test(run) ? [...run].reverse().join("") : run))
+    .join("");
+}
+
+/**
  * Satori (the renderer behind ImageResponse) has no bidi algorithm: it draws
  * every word's characters left to right, so Hebrew comes out mirrored. Lay
- * the words out right to left ourselves and reverse the characters of each
- * Hebrew word; Latin words such as "Claude" keep their order.
+ * the words out right to left ourselves and flip each word with
+ * `visualWord`; Latin words such as "Claude" keep their order.
  */
 function RtlLine({ text, style }: { text: string; style: React.CSSProperties }) {
   return (
@@ -35,7 +49,7 @@ function RtlLine({ text, style }: { text: string; style: React.CSSProperties }) 
       }}
     >
       {text.split(" ").map((word, i) => (
-        <span key={i}>{HEBREW.test(word) ? [...word].reverse().join("") : word}</span>
+        <span key={i}>{visualWord(word)}</span>
       ))}
     </div>
   );

@@ -135,3 +135,119 @@
     box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 8px hsl(var(--primary) / 0.35);
   }
 }
+
+/*
+ * Admin console tokens (`src/components/admin-console/`).
+ *
+ * Scoped to `.ac` rather than `:root` so the customer app's theme is
+ * untouched, and dark mode is a class (`.ac-dark`) the staff member picks
+ * — not `prefers-color-scheme`, which the rest of the app already uses for
+ * its own `dark:` utilities. Legacy admin pages that still hard-code light
+ * colours render inside `.ac-light`, which pins the light values.
+ *
+ * Brand: the sidebar is violet-900, interactive accents violet-700. Pending is
+ * blue, never purple, so a status can't be mistaken for the brand. Chart
+ * series pairs were checked with the dataviz palette validator per mode.
+ */
+.ac,
+.ac .ac-light,
+.ac.ac-dark .ac-light {
+  --ac-bg: #f6f5fa;
+  --ac-surface: #ffffff;
+  --ac-surface-2: #f1eff7;
+  --ac-hover: #ebe8f4;
+  --ac-border: #e2deed;
+  --ac-text: #17142a;
+  --ac-muted: #5f5a75;
+  --ac-sidebar: #3b1677;
+  --ac-sidebar-hover: #4c1d95;
+  --ac-sidebar-text: #f4f0ff;
+  --ac-sidebar-muted: #c9b8f0;
+  --ac-accent: #6d28d9;
+  --ac-accent-hover: #5b21b6;
+  --ac-accent-fg: #ffffff;
+  --ac-accent-text: #6d28d9;
+  --ac-accent-soft: #ede7fb;
+  --ac-focus: #7c3aed;
+  --ac-success-fg: #166534; --ac-success-bg: #dcfce7; --ac-success-dot: #16a34a;
+  --ac-pending-fg: #1e40af; --ac-pending-bg: #dbeafe; --ac-pending-dot: #2563eb;
+  --ac-warning-fg: #92400e; --ac-warning-bg: #fef3c7; --ac-warning-dot: #d97706;
+  --ac-danger-fg: #991b1b;  --ac-danger-bg: #fee2e2;  --ac-danger-dot: #dc2626;
+  --ac-neutral-fg: #3f3f46; --ac-neutral-bg: #f1f1f4; --ac-neutral-dot: #71717a;
+  --ac-danger-solid: #b91c1c;
+  --ac-series-1: #6d28d9;
+  --ac-series-2: #0e8c7e;
+  --ac-grid: #ebe8f2;
+  color-scheme: light;
+}
+
+.ac.ac-dark {
+  --ac-bg: #0e0b1a;
+  --ac-surface: #161226;
+  --ac-surface-2: #1d1830;
+  --ac-hover: #251f3c;
+  --ac-border: #2e2847;
+  --ac-text: #eceaf4;
+  --ac-muted: #a29dba;
+  --ac-sidebar: #120d24;
+  --ac-sidebar-hover: #221a40;
+  --ac-sidebar-text: #eceaf4;
+  --ac-sidebar-muted: #a99bd6;
+  --ac-accent: #7c3aed;
+  --ac-accent-hover: #6d28d9;
+  --ac-accent-fg: #ffffff;
+  --ac-accent-text: #c4b5fd;
+  --ac-accent-soft: #2a1f4d;
+  --ac-focus: #a78bfa;
+  --ac-success-fg: #86efac; --ac-success-bg: #0f2e1c; --ac-success-dot: #22c55e;
+  --ac-pending-fg: #93c5fd; --ac-pending-bg: #172554; --ac-pending-dot: #3b82f6;
+  --ac-warning-fg: #fcd34d; --ac-warning-bg: #3a2a06; --ac-warning-dot: #f59e0b;
+  --ac-danger-fg: #fca5a5;  --ac-danger-bg: #3b1111;  --ac-danger-dot: #ef4444;
+  --ac-neutral-fg: #d4d4d8; --ac-neutral-bg: #27252f; --ac-neutral-dot: #a1a1aa;
+  --ac-danger-solid: #dc2626;
+  --ac-series-1: #8b5cf6;
+  --ac-series-2: #0d9488;
+  --ac-grid: #262040;
+  color-scheme: dark;
+}
+
+.ac :focus-visible {
+  outline: 2px solid var(--ac-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+@theme inline {
+  --color-ac-bg: var(--ac-bg);
+  --color-ac-surface: var(--ac-surface);
+  --color-ac-surface-2: var(--ac-surface-2);
+  --color-ac-hover: var(--ac-hover);
+  --color-ac-border: var(--ac-border);
+  --color-ac-text: var(--ac-text);
+  --color-ac-muted: var(--ac-muted);
+  --color-ac-sidebar: var(--ac-sidebar);
+  --color-ac-sidebar-hover: var(--ac-sidebar-hover);
+  --color-ac-sidebar-text: var(--ac-sidebar-text);
+  --color-ac-sidebar-muted: var(--ac-sidebar-muted);
+  --color-ac-accent: var(--ac-accent);
+  --color-ac-accent-hover: var(--ac-accent-hover);
+  --color-ac-accent-fg: var(--ac-accent-fg);
+  --color-ac-accent-text: var(--ac-accent-text);
+  --color-ac-accent-soft: var(--ac-accent-soft);
+  --color-ac-success-fg: var(--ac-success-fg);
+  --color-ac-success-bg: var(--ac-success-bg);
+  --color-ac-success-dot: var(--ac-success-dot);
+  --color-ac-pending-fg: var(--ac-pending-fg);
+  --color-ac-pending-bg: var(--ac-pending-bg);
+  --color-ac-pending-dot: var(--ac-pending-dot);
+  --color-ac-warning-fg: var(--ac-warning-fg);
+  --color-ac-warning-bg: var(--ac-warning-bg);
+  --color-ac-warning-dot: var(--ac-warning-dot);
+  --color-ac-danger-fg: var(--ac-danger-fg);
+  --color-ac-danger-bg: var(--ac-danger-bg);
+  --color-ac-danger-dot: var(--ac-danger-dot);
+  --color-ac-danger-solid: var(--ac-danger-solid);
+  --color-ac-neutral-fg: var(--ac-neutral-fg);
+  --color-ac-neutral-bg: var(--ac-neutral-bg);
+  --color-ac-neutral-dot: var(--ac-neutral-dot);
+}

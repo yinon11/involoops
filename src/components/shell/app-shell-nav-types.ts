@@ -21,5 +21,7 @@ export interface ShellNavSection {
   icon?: ShellNavIcon;
   /** When true the section renders as an accordion (see SidebarSection). */
   collapsible?: boolean;
+  /** Start expanded even when the current page is in another section. */
+  defaultOpen?: boolean;
   items: ShellNavItem[];
 }

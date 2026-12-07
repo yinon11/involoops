@@ -16,6 +16,7 @@ import { processInvoice } from "@/lib/extraction/pipeline";
 import { resolveAnthropicApiKey } from "@/lib/user-api-key";
 import { sanitizePostgresText } from "@/lib/utils";
 import { downloadFile } from "@/lib/storage";
+import type { InvoiceSource } from "@/db/schema/invoices";
 
 export class DuplicateFileError extends Error {
   readonly code = "duplicate_file";
@@ -31,6 +32,12 @@ export interface ExtractAndInsertInput {
   userId: string;
   fileKey: string;
   fileName: string;
+  /**
+   * Which caller queued the job. The phone app and a server-side API key
+   * both arrive here, so the worker decides from the job's credential
+   * rather than this module guessing.
+   */
+  source: InvoiceSource;
 }
 
 export interface ExtractAndInsertResult {
@@ -48,7 +55,7 @@ export interface ExtractAndInsertResult {
 export async function extractAndInsert(
   input: ExtractAndInsertInput,
 ): Promise<ExtractAndInsertResult> {
-  const { userId, fileKey, fileName } = input;
+  const { userId, fileKey, fileName, source } = input;
 
   const fileBuffer = await downloadFile(fileKey);
   const fileHash = generateFileHash(fileBuffer);
@@ -136,6 +143,7 @@ export async function extractAndInsert(
       extractedText: sanitizePostgresText(extraction.rawText),
       extractionMethod: extraction.method,
       extractionConfidence: extraction.confidence.toString(),
+      source,
       suggestedVendorName,
     })
     .returning();

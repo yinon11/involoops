@@ -6,14 +6,20 @@ import {
   Briefcase,
   Building2,
   Code,
-  Copy,
-  FileStack,
+  ChartColumn,
+  ChartPie,
+  CopyX,
+  CreditCard,
   FileText,
   FolderKanban,
   HandCoins,
+  FileCode2,
   Home,
+  Inbox,
   Key,
-  LayoutDashboard,
+  Landmark,
+  Link2,
+  Percent,
   Palette,
   Plug,
   Receipt,
@@ -62,7 +68,18 @@ interface AppShellLabels {
   newMenu: string;
   documents: string;
   collections: string;
-  overview: string;
+  incomeSummary: string;
+  expensesSummary: string;
+  newMenuItems: {
+    document: string;
+    documentHint: string;
+    expense: string;
+    expenseHint: string;
+    paymentLink: string;
+    paymentLinkHint: string;
+    customer: string;
+    customerHint: string;
+  };
   uniformStructure: string;
   hashavshevet: string;
   itaIntegration: string;
@@ -72,6 +89,8 @@ interface AppShellLabels {
   template: string;
   apiKeys: string;
   developers: string;
+  payments: string;
+  paymentLinks: string;
   groupMore: string;
   home: string;
   sendInvoice: string;
@@ -130,6 +149,10 @@ interface AppShellProps {
   userEmail: string | null;
   initials: string;
   isAdmin: boolean;
+  /** `canUsePayments` — hides "New payment link" while payments are coming soon. */
+  paymentsAvailable: boolean;
+  /** Shows New → Customer; false for a team member who would hit a 404. */
+  canCreateCustomers: boolean;
   appMode: AppMode;
   /** Drives the amber badge on the Pending nav item. */
   pendingCount: number;
@@ -169,14 +192,22 @@ function buildSections(
       sectionKey: "income",
       icon: Banknote,
       collapsible: true,
+      // Every section starts folded; only the one holding the current page
+      // opens itself (see SidebarSection).
       items: [
         // "Overview" and "Money In" were two entries answering the same
         // question from different ends; they are one page now (/creator
-        // redirects). Mirrors the Expenses group, which also opens on
-        // a single Overview.
-        { key: "moneyIn", href: "/money-in", icon: LayoutDashboard, label: labels.overview },
+        // redirects). It is named "Income summary", not "Overview": the
+        // Expenses group opens on its own summary, and two rows both called
+        // "Overview" read as the same page.
+        { key: "moneyIn", href: "/money-in", icon: ChartColumn, label: labels.incomeSummary },
+        // The order a sale happens: overview, what was issued, what is owed,
+        // who it was for.
         { key: "outbound", href: "/outbound", icon: FileText, label: labels.documents },
         { key: "collections", href: "/outbound/collections", icon: HandCoins, label: labels.collections },
+        // A sale behind a link: income that arrives already paid, so it sits
+        // with what was issued and what is owed rather than under Settings.
+        { key: "paymentLinks", href: "/outbound/payment-links", icon: Link2, label: labels.paymentLinks },
         { key: "customers", href: "/customers", icon: Users, label: labels.clients },
       ],
     },
@@ -186,9 +217,9 @@ function buildSections(
       icon: TrendingDown,
       collapsible: true,
       items: [
-        { key: "moneyOut", href: "/money-out", icon: LayoutDashboard, label: labels.overview },
-        { key: "pending", href: "/pending", icon: BookOpenCheck, label: labels.pending, badge: pendingCount },
-        { key: "duplicates", href: "/duplicates", icon: Copy, label: labels.duplicates },
+        { key: "moneyOut", href: "/money-out", icon: ChartPie, label: labels.expensesSummary },
+        { key: "pending", href: "/pending", icon: Inbox, label: labels.pending, badge: pendingCount },
+        { key: "duplicates", href: "/duplicates", icon: CopyX, label: labels.duplicates },
         { key: "vendors", href: "/vendors", icon: Building2, label: labels.vendors },
       ],
     },
@@ -202,11 +233,11 @@ function buildSections(
     {
       heading: labels.groupTaxes,
       sectionKey: "taxes",
-      icon: FileStack,
+      icon: Landmark,
       collapsible: true,
       items: [
-        { key: "vatEstimates", href: "/outbound/tax-estimates", icon: Receipt, label: labels.vatEstimates },
-        { key: "uniformStructure", href: "/outbound/uniform-structure", icon: FileStack, label: labels.uniformStructure },
+        { key: "vatEstimates", href: "/outbound/tax-estimates", icon: Percent, label: labels.vatEstimates },
+        { key: "uniformStructure", href: "/outbound/uniform-structure", icon: FileCode2, label: labels.uniformStructure },
         { key: "hashavshevet", href: "/outbound/hashavshevet", icon: Briefcase, label: labels.hashavshevet },
         { key: "ita", href: "/settings/ita-integration", icon: Plug, label: labels.itaIntegration },
       ],
@@ -228,6 +259,7 @@ function buildSections(
               { key: "settings", href: "/settings", icon: SettingsIcon, label: labels.general },
               { key: "businessDetails", href: "/creator/business-details", icon: Building2, label: labels.businessDetails },
               { key: "template", href: "/creator/template", icon: Palette, label: labels.template },
+              { key: "payments", href: "/settings/payments", icon: CreditCard, label: labels.payments },
               { key: "apiKeys", href: "/settings/api-keys", icon: Key, label: labels.apiKeys },
               { key: "developers", href: "/developers", icon: Code, label: labels.developers },
             ],
@@ -265,12 +297,18 @@ export async function AppShell({
   userEmail,
   initials,
   isAdmin,
+  paymentsAvailable,
+  canCreateCustomers,
   appMode,
   pendingCount,
   modeSwitcherLabels,
   labels,
 }: AppShellProps) {
-  const sections = buildSections(labels, canManageSettings, pendingCount);
+  const sections = buildSections(
+    labels,
+    canManageSettings,
+    pendingCount,
+  );
   const allItems = sections.flatMap((s) => s.items);
   const siblingHrefs = allItems.map((i) => i.href);
 
@@ -305,13 +343,23 @@ export async function AppShell({
             <NewMenu
               labels={{
                 new: labels.newMenu,
-                issueDocument: labels.sendInvoice,
-                uploadExpense: labels.addExpense,
+                document: labels.newMenuItems.document,
+                documentHint: labels.newMenuItems.documentHint,
+                expense: labels.newMenuItems.expense,
+                expenseHint: labels.newMenuItems.expenseHint,
+                customer: canCreateCustomers
+                  ? labels.newMenuItems.customer
+                  : undefined,
+                customerHint: labels.newMenuItems.customerHint,
+                paymentLink: paymentsAvailable
+                  ? labels.newMenuItems.paymentLink
+                  : undefined,
+                paymentLinkHint: labels.newMenuItems.paymentLinkHint,
               }}
             />
           </div>
 
-          <nav className="flex-1 space-y-1 px-3 py-4">
+          <nav className="space-y-1 px-3 py-4">
             {sections.map((section, i) =>
               section.collapsible ? (
                 <SidebarSection
@@ -324,6 +372,7 @@ export async function AppShell({
                     ) : null
                   }
                   itemHrefs={section.items.map((it) => it.href)}
+                  defaultOpen={section.defaultOpen}
                   badgeTotal={section.items.reduce(
                     (sum, it) => sum + (it.badge ?? 0),
                     0,
@@ -351,6 +400,12 @@ export async function AppShell({
               ),
             )}
           </nav>
+
+          {/* Empty on purpose: the help agent's embed (when someone injects it)
+              fills this with its invitation card. Nothing shows without it.
+              The nav above does not stretch, so the card sits right under the
+              menu and follows it up when sections collapse. */}
+          <div id="involoops-help-slot" className="px-3 pb-4 empty:hidden" />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">

@@ -20,6 +20,13 @@ export const PERMISSIONS = {
   MEMBERS_MANAGE: "members:manage",
   /** Spec 09 — manage the SHAAM onboarding flow (start/renew/disconnect). */
   ITA_INTEGRATION_MANAGE: "ita_integration:manage",
+  /**
+   * Connect, verify and disconnect a clearing provider (Grow, and whatever
+   * comes after). Deliberately absent from the ACCOUNTANT preset: these
+   * credentials decide which bank account a client's money lands in, which
+   * is an owner's decision, not a bookkeeping one.
+   */
+  PAYMENTS_MANAGE: "payments:manage",
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

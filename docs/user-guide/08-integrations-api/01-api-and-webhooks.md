@@ -16,7 +16,7 @@ An administrator opens **Settings → API keys**, creates a key, and copies it o
 
 - Their own software creating drafts and issuing documents.
 - A webhook receiver that hears when a document is issued or an extraction finishes. Signing and retries are in the developer docs.
-- Claude or another MCP client. Add `https://involoops.com/api/mcp` and sign in. A custom connector or another client can send an API key instead (`Authorization: Bearer` plus the key). Setup is the MCP section of the developer docs.
+- Claude or another MCP client. In Claude, open Customize → Connectors, add `https://involoops.com/api/mcp`, and sign in. The screens and the Claude / ChatGPT videos in English and Hebrew are in the [MCP videos](/developers#mcp-videos) on the developer docs. A custom connector can send an API key instead (`Authorization: Bearer` plus the key).
 
 ## Related
 

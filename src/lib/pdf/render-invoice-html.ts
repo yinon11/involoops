@@ -22,7 +22,10 @@ import {
   NO_ALLOCATION_REASON,
 } from "@/lib/documents/no-allocation-notice";
 import { documentWatermarkLabel } from "@/lib/documents/document-watermark";
-import { pdfContentHeightMm, pdfMarginCss } from "@/lib/pdf/page-box";
+import { pdfContentHeightMm } from "@/lib/pdf/page-box";
+import { renderDocumentShell, renderWatermark } from "@/lib/pdf/document-shell";
+import { coerceFontId } from "@/lib/templates/document-fonts";
+import { esc, nl2br } from "@/lib/pdf/html-escape";
 
 function renderValueDateLine(
   label: string,
@@ -116,20 +119,6 @@ function fmt(amount: number, currency: string, lang: string) {
     style: "currency",
     currency,
   }).format(amount);
-}
-
-function esc(s: string | undefined | null): string {
-  if (!s) return "";
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function nl2br(s: string | undefined | null): string {
-  if (!s) return "";
-  return esc(s).replace(/\n/g, "<br/>");
 }
 
 function renderClassicHtml(config: TemplateConfig, invoice: InvoiceData): string {
@@ -903,30 +892,6 @@ function renderSandboxBanner(): string {
  * without wrapping; the Hebrew labels are short, the English ones are
  * not.
  */
-function renderWatermark(text: string): string {
-  const fontSize = text.length > 6 ? 120 : 180;
-  const letterSpacing = text.length > 6 ? 12 : 24;
-  return `
-    <div aria-hidden="true" style="
-      position:fixed;
-      inset:0;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      pointer-events:none;
-      z-index:9999;
-    ">
-      <span style="
-        transform:rotate(-30deg);
-        font-size:${fontSize}px;
-        font-weight:900;
-        color:rgba(239,68,68,0.15);
-        letter-spacing:${letterSpacing}px;
-        white-space:nowrap;
-      ">${esc(text)}</span>
-    </div>
-  `;
-}
 
 export function renderInvoiceHtml(
   config: TemplateConfig,
@@ -967,23 +932,13 @@ export function renderInvoiceHtml(
       ? renderWatermark(documentWatermarkLabel(lang, "draft"))
       : "";
 
-  return `<!DOCTYPE html>
-<html lang="${lang}" dir="${dir}">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: ${lang === "he" ? "'Heebo', " : ""}system-ui, -apple-system, sans-serif;
-      color: #1f2937;
-      font-size: 14px;
-      line-height: 1.5;
-      position: relative;
-    }
+  // The shared wrapper (doctype, direction, embedded font, reset, @page)
+  // lives in `document-shell.ts`. Only the two invoice-specific rules
+  // below stay here: both depend on whether the document is signed.
+  return renderDocumentShell({
+    lang,
+    fontId: coerceFontId(config.fontId),
+    styles: `
     /* The print margins live on the PDF page, so they repeat at the top
        of every page. This box is only the area inside those margins.
        A short signed invoice still fills that area so the signature can
@@ -996,15 +951,7 @@ export function renderInvoiceHtml(
     #invoice-signature {
       margin-top: auto;
       padding-top: 48px;
-    }
-    table { border-collapse: collapse; }
-    tr { break-inside: avoid; page-break-inside: avoid; }
-    @page {
-      size: A4;
-      margin: ${pdfMarginCss("top")} ${pdfMarginCss("right")} ${pdfMarginCss("bottom")} ${pdfMarginCss("left")};
-    }
-  </style>
-</head>
-<body>${watermark}<div id="invoice-sheet">${sandboxBanner}${creditBanner}${body}${noAllocationBlock}${reverseChargeBlock}${signatureBlock}</div></body>
-</html>`;
+    }`,
+    body: `${watermark}<div id="invoice-sheet">${sandboxBanner}${creditBanner}${body}${noAllocationBlock}${reverseChargeBlock}${signatureBlock}</div>`,
+  });
 }

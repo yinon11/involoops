@@ -1,3 +1,4 @@
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import { eq } from "drizzle-orm";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { db } from "@/db";
@@ -30,7 +31,7 @@ export async function verifyOauthAccessToken(
       where: eq(users.id, accessToken.accountId),
       columns: { id: true, email: true, name: true },
     });
-    if (!user) return undefined;
+    if (!user || isBlockedAccount(user.id)) return undefined;
     const scopes = parseScopes((accessToken.scope ?? "").split(" "));
     const clientId = accessToken.clientId ?? "oauth";
     return {

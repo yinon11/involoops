@@ -89,7 +89,7 @@ export function ApiKeysClient({ initialKeys, availableScopes }: Props) {
 
   const [form, setForm] = useState({
     name: "",
-    mode: "test" as "test" | "live",
+    mode: "live" as "live" | "test",
     scopes: new Set<string>(["me:read"]),
   });
 
@@ -155,7 +155,7 @@ export function ApiKeysClient({ initialKeys, availableScopes }: Props) {
         setNewlyCreated({ name: result.key.name, token: result.token });
         setForm({
           name: "",
-          mode: "test",
+          mode: "live",
           scopes: new Set(["me:read"]),
         });
         setOpen(false);
@@ -238,8 +238,8 @@ export function ApiKeysClient({ initialKeys, availableScopes }: Props) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="test">{t.create.modeTest}</SelectItem>
                       <SelectItem value="live">{t.create.modeLive}</SelectItem>
+                      <SelectItem value="test">{t.create.modeTest}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

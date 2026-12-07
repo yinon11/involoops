@@ -1,10 +1,34 @@
 import puppeteer from "puppeteer";
 
+export interface HtmlToPdfMargin {
+  top: string;
+  bottom: string;
+  left: string;
+  right: string;
+}
+
+/**
+ * The margins this function has always used. Note `bottom` is 16mm here
+ * while `PDF_PAGE.marginBottomMm` is 18 — the two were never reconciled.
+ * Kept as the default so the existing caller
+ * (`outbound/reverse-charge-archive.ts`) renders exactly as before;
+ * callers that want the shared page box pass `pdfMarginCss(...)`.
+ */
+const DEFAULT_MARGIN: HtmlToPdfMargin = {
+  top: "16mm",
+  bottom: "16mm",
+  left: "14mm",
+  right: "14mm",
+};
+
 /**
  * Render a self-contained HTML page to an A4 PDF. For documents that are
  * not invoices (those go through `generateInvoicePdf`, which also signs).
  */
-export async function renderHtmlToPdf(html: string): Promise<Buffer> {
+export async function renderHtmlToPdf(
+  html: string,
+  margin: HtmlToPdfMargin = DEFAULT_MARGIN,
+): Promise<Buffer> {
   const browser = await puppeteer.launch({
     headless: true,
     args: [
@@ -21,7 +45,7 @@ export async function renderHtmlToPdf(html: string): Promise<Buffer> {
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
-      margin: { top: "16mm", bottom: "16mm", left: "14mm", right: "14mm" },
+      margin,
     });
     return Buffer.from(pdf);
   } finally {

@@ -10,9 +10,11 @@ import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
 import { assignFreePlan } from "@/lib/assign-free-plan";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { isDisposableEmail } from "@/lib/email/disposable";
 import { sendNewUserSignupNotification } from "@/lib/email/transactional";
 import { issueEmailVerificationToken } from "@/actions/email-verification-actions";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { localePath } from "@/lib/seo/metadata";
 
 /**
  * Resolve the best-effort client IP from the forwarded request headers. Used
@@ -93,6 +95,11 @@ export async function signupAction(formData: FormData) {
     return { error: dict.errors.tooManySignupAttempts };
   }
 
+  if (isDisposableEmail(email)) {
+    console.warn("[signup] refused a temporary email address", { ip });
+    return { error: dict.errors.disposableEmail };
+  }
+
   try {
     const existingUser = await db.query.users.findFirst({
       where: eq(users.email, email),
@@ -156,7 +163,9 @@ export async function signupAction(formData: FormData) {
 }
 
 export async function signOutAction() {
-  await signOut({ redirectTo: "/login" });
+  // The marketing home in the visitor's language, named outright: bare "/"
+  // is the app's home for anyone the proxy still sees as signed in.
+  await signOut({ redirectTo: localePath("/", await getLocale()) });
 }
 
 export async function loginAction(formData: FormData) {

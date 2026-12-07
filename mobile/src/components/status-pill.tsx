@@ -1,29 +1,26 @@
-import { Text, View } from "react-native";
-import { usePalette } from "@/theme";
+import { Pill, type PillTone } from "@/components/ui";
 
-/** Colored capsule for invoice/document statuses in list rows. */
-export function StatusPill({ status }: { status: string }) {
-  const colors = usePalette();
-  const tone =
-    status === "approved" || status === "paid"
-      ? { color: colors.income, background: colors.incomeSoft }
-      : status === "pending" || status === "processing" || status === "draft"
-        ? { color: colors.warning, background: colors.warningSoft }
-        : status === "rejected" || status === "voided"
-          ? { color: colors.expense, background: colors.expenseSoft }
-          : { color: colors.info, background: colors.infoSoft };
+const TONES: Record<string, PillTone> = {
+  approved: "success",
+  paid: "success",
+  sent: "success",
+  issued: "success",
+  pending: "warn",
+  processing: "warn",
+  draft: "warn",
+  rejected: "neutral",
+  voided: "neutral",
+};
 
+/** Status capsule for the outbound document rows. */
+export function StatusPill({ status, label }: { status: string; label?: string }) {
   return (
-    <View
-      style={{
-        alignSelf: "flex-start",
-        backgroundColor: tone.background,
-        borderRadius: 999,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-      }}
-    >
-      <Text style={{ color: tone.color, fontSize: 11, fontWeight: "700" }}>{status}</Text>
-    </View>
+    <Pill
+      label={label ?? status}
+      tone={TONES[status] ?? "neutral"}
+      height={22}
+      fontSize={11}
+      style={{ alignSelf: "flex-end" }}
+    />
   );
 }

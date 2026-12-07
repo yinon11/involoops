@@ -5,7 +5,7 @@ import {
 } from "@/lib/api/authenticate";
 import { ApiError, apiErrors } from "@/lib/api/errors";
 import { clientIpFromRequest } from "@/lib/rate-limit";
-import type { Scope } from "@/lib/api/scopes";
+import { needsLiveKey, type Scope } from "@/lib/api/scopes";
 import { parseApiKey, type ApiKeyMode } from "@/lib/api/key-format";
 import { verifyOauthAccessToken } from "@/lib/oauth/access-token";
 
@@ -19,7 +19,25 @@ export interface McpAuthExtra {
   apiKeyName: string;
   apiKeyMode: ApiKeyMode;
   apiKeyPublicId: string;
+  /** User-Agent of the MCP request; set by `/api/mcp` for usage analytics. */
+  userAgent?: string | null;
 }
+
+/** Stamp the request's User-Agent onto verified auth info (no-op otherwise). */
+export function withRequestUserAgent(authInfo: AuthInfo, req: Request): AuthInfo {
+  const packed = authInfo.extra?.[EXTRA_KEY];
+  if (!isMcpAuthExtra(packed)) return authInfo;
+  return {
+    ...authInfo,
+    extra: {
+      ...authInfo.extra,
+      [EXTRA_KEY]: { ...packed, userAgent: req.headers.get("user-agent") },
+    },
+  };
+}
+
+/** The helper agent runs tools with this key id (`src/lib/help-agent/actions.ts`). */
+export const HELP_AGENT_KEY_ID = "help-session";
 
 /**
  * MCP bearer auth. API keys (`inv_live_` / `inv_test_`) keep their existing
@@ -106,6 +124,10 @@ export function requireMcpAuth(
   const packed = authInfo.extra?.[EXTRA_KEY];
   if (!isMcpAuthExtra(packed)) {
     throw apiErrors.invalidKey();
+  }
+  // Same rule as REST: a test key never issues, sends or cancels a document.
+  if (packed.apiKeyMode === "test" && needsLiveKey(required)) {
+    throw apiErrors.liveModeRequired();
   }
 
   return { userId: packed.userId, scopes, extra: packed };

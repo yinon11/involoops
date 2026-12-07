@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { WebView } from "react-native-webview";
-import { brand, usePalette } from "@/theme";
+import { color } from "@/theme";
 
 /**
  * Photos render in the image view. A PDF does not — Android leaves the
  * box empty — so the first page is drawn in a web view instead.
  */
 export function InvoicePreview({ url, failedLabel }: { url: string; failedLabel: string }) {
-  const colors = usePalette();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [pdfHtml, setPdfHtml] = useState<string | null>(null);
   const [pdfHeight, setPdfHeight] = useState(480);
@@ -47,7 +46,7 @@ export function InvoicePreview({ url, failedLabel }: { url: string; failedLabel:
 
   if (error) {
     return (
-      <Text selectable style={{ color: colors.destructive }}>
+      <Text selectable style={{ color: color.danger }}>
         {error}
       </Text>
     );
@@ -57,7 +56,7 @@ export function InvoicePreview({ url, failedLabel }: { url: string; failedLabel:
     return (
       <Image
         source={{ uri: imageUri }}
-        style={{ height: 280, borderRadius: 12, backgroundColor: colors.field }}
+        style={{ height: 280, borderRadius: 12, backgroundColor: color.bg }}
         contentFit="contain"
       />
     );
@@ -65,11 +64,11 @@ export function InvoicePreview({ url, failedLabel }: { url: string; failedLabel:
 
   if (pdfHtml) {
     return (
-      <View style={{ height: pdfHeight, borderRadius: 12, overflow: "hidden", backgroundColor: colors.field }}>
+      <View style={{ height: pdfHeight, borderRadius: 12, overflow: "hidden", backgroundColor: color.bg }}>
         <WebView
           originWhitelist={["*"]}
           source={{ html: pdfHtml, baseUrl: "https://cdnjs.cloudflare.com/" }}
-          style={{ flex: 1, backgroundColor: colors.field }}
+          style={{ flex: 1, backgroundColor: color.bg }}
           scrollEnabled={false}
           nestedScrollEnabled
           setSupportMultipleWindows={false}
@@ -88,8 +87,8 @@ export function InvoicePreview({ url, failedLabel }: { url: string; failedLabel:
   }
 
   return (
-    <View style={{ height: 220, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.field }}>
-      <ActivityIndicator color={brand.violet} />
+    <View style={{ height: 220, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: color.bg }}>
+      <ActivityIndicator color={color.deep} />
     </View>
   );
 }

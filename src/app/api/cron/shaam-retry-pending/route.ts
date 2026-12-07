@@ -300,7 +300,7 @@ async function autoSendIfQueued(invoiceId: string): Promise<boolean> {
       force: true,
       attachWithholdingCertificate: snapshot.attachCertificate,
       source: "auto_after_shaam_clear",
-    });
+    }, { background: true });
     if (!result.success) {
       console.error(
         `[shaam-cron] auto-send failed for ${invoiceId}: ${result.error}`,

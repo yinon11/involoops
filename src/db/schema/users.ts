@@ -31,6 +31,13 @@ export const users = pgTable("users", {
   passwordHash: varchar("password_hash", { length: 255 }),
   isAdmin: boolean("is_admin").default(false).notNull(),
   /**
+   * Leave this account out of admin usage stats (counts, leaderboards,
+   * outgoing-invoice usage). For our own and test accounts — the owner's
+   * real account is internal too, so this is not an "is test" flag. Has no
+   * effect on what the account can do. Toggled from Admin → Users.
+   */
+  excludeFromStats: boolean("exclude_from_stats").default(false).notNull(),
+  /**
    * Per-user override for the per-link `account_links.auto_act_as` flow.
    * When true (default), a manager with exactly one linked managed account
    * is auto-switched into it on sign-in. When false, the manager stays on
@@ -124,6 +131,13 @@ export const users = pgTable("users", {
     .default(false)
     .notNull(),
   onboardingStep: integer("onboarding_step").default(0).notNull(),
+  /**
+   * When the home "Get started" card stopped showing: the owner hid it, or
+   * every step was found done. Set once and never cleared, so an established
+   * account stops paying for the step queries on every Home load, and the
+   * choice follows the account across devices.
+   */
+  getStartedHiddenAt: timestamp("get_started_hidden_at"),
   businessType: text("business_type"),
   /**
    * Per-account override for the outbound-document daily cap: how many

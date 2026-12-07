@@ -15,7 +15,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { users } from "./users";
-import { TEMPLATE_DESIGN_IDS } from "@/types/template";
+import {
+  DEFAULT_TEMPLATE_DESIGN_ID,
+  TEMPLATE_DESIGN_IDS,
+} from "@/types/template";
+import { DEFAULT_ACCENT_COLOR } from "@/lib/templates/default-logo";
+import { DEFAULT_DOCUMENT_FONT_ID } from "@/lib/templates/document-fonts";
 
 // Re-exported for backwards compatibility with existing imports;
 // new code should import TEMPLATE_DESIGN_IDS / TemplateDesignId from
@@ -31,8 +36,11 @@ export const invoiceTemplates = pgTable("invoice_templates", {
   name: varchar({ length: 255 }).notNull().default("Default"),
   designId: text("design_id", { enum: templateDesignEnum })
     .notNull()
-    .default("classic"),
-  accentColor: varchar("accent_color", { length: 7 }).default("#6366f1"),
+    .default(DEFAULT_TEMPLATE_DESIGN_ID),
+  // Printed typeface, one of DOCUMENT_FONT_IDS. Not a pg enum, so adding
+  // a font needs no migration; readers coerce unknown values to Heebo.
+  fontId: text("font_id").notNull().default(DEFAULT_DOCUMENT_FONT_ID),
+  accentColor: varchar("accent_color", { length: 7 }).default(DEFAULT_ACCENT_COLOR),
   logoUrl: varchar("logo_url", { length: 1024 }),
   businessPhone: varchar("business_phone", { length: 50 }),
   businessEmail: varchar("business_email", { length: 255 }),

@@ -10,6 +10,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { format } from "@/lib/i18n/format";
 import { todayInIsrael } from "@/lib/datetime/today";
 import { isWithholdingCertificateExpired } from "@/lib/documents/withholding-certificate";
+import { documentTypeCarriesWithholdingCertificate } from "@/lib/documents/types";
 import { requiresAllocation } from "@/lib/shaam/thresholds";
 import { allocationAmountsIls } from "@/lib/shaam/allocation-amounts";
 import { MissingExchangeRateError } from "@/lib/outbound/statutory-ils-amounts";
@@ -115,8 +116,10 @@ export default async function OutboundInvoiceDetailPage({
     documentType: data.documentType,
     allocationNumber: data.allocationNumber ?? null,
     payments: (data.payments ?? []) as import("@/lib/documents/payments").PaymentEntry[],
-    // Same mark as the file a download would hand out now. Drafts have
-    // none. Once the מקור has gone out, the screen shows the certified copy.
+    // A fresh load shows the file the next handout would give. Drafts
+    // have none. Once the מקור has gone out, that is the certified copy.
+    // The view that just sent or downloaded the original keeps showing
+    // מקור until the next visit; InvoiceViewClient holds that override.
     reverseCharge: data.reverseCharge,
     issuedWithoutAllocation: data.shaamStatus === "ISSUED_WITHOUT_ALLOCATION",
     fxRateToIls: data.fxRateToIls,
@@ -343,7 +346,17 @@ export default async function OutboundInvoiceDetailPage({
   } catch (err) {
     if (!(err instanceof MissingExchangeRateError)) throw err;
   }
-  if ((data.status ?? "draft") === "draft" && draftAllocationAmounts) {
+  // A proforma (חשבון עסקה) or delivery note is never sent to the Tax
+  // Authority (`submitDocumentToShaam` skips it as non-fiscal), so its issue
+  // dialog must neither promise an allocation number nor be blocked on a
+  // missing authorization.
+  const allocationApplies =
+    data.documentType !== "PROFORMA" && data.documentType !== "DELIVERY_NOTE";
+  if (
+    allocationApplies &&
+    (data.status ?? "draft") === "draft" &&
+    draftAllocationAmounts
+  ) {
     const allocation = requiresAllocation({
       issueDate: new Date(data.invoiceDate),
       preVatAmount: draftAllocationAmounts.preVatAmount,
@@ -608,7 +621,8 @@ export default async function OutboundInvoiceDetailPage({
             : null
         }
         withholdingCertificate={
-          issuerEntity?.withholdingCertificateKey
+          issuerEntity?.withholdingCertificateKey &&
+          documentTypeCarriesWithholdingCertificate(data.documentType)
             ? {
                 filename: issuerEntity.withholdingCertificateFilename,
                 attachByDefault: issuerEntity.attachWithholdingCertificate,

@@ -31,8 +31,15 @@ import {
   type BankTransferTemplateColumns,
 } from "@/lib/documents/bank-details";
 import { coerceDesignId, type TemplateConfig } from "@/types/template";
+import { coerceFontId } from "@/lib/templates/document-fonts";
 
-export const DEFAULT_ACCENT_COLOR = "#6366f1";
+import { DEFAULT_ACCENT_COLOR } from "@/lib/templates/default-logo";
+import { safeAccentColor } from "@/lib/templates/safe-accent";
+
+// Re-exported rather than declared: the default accent is the default
+// logo's turquoise, and the two only look deliberate together. Declaring
+// it twice is how they would drift apart.
+export { DEFAULT_ACCENT_COLOR };
 export const DEFAULT_TEMPLATE_CURRENCY = "ILS";
 export const DEFAULT_TEMPLATE_LANGUAGE = "he";
 
@@ -44,6 +51,7 @@ export const DEFAULT_TEMPLATE_LANGUAGE = "he";
  */
 export interface TemplateBrandingSource extends BankTransferTemplateColumns {
   designId?: string | null;
+  fontId?: string | null;
   accentColor?: string | null;
   businessPhone?: string | null;
   businessEmail?: string | null;
@@ -97,7 +105,14 @@ export function buildTemplateConfig({
 
   return {
     designId: coerceDesignId(template?.designId),
-    accentColor: template?.accentColor ?? DEFAULT_ACCENT_COLOR,
+    fontId: coerceFontId(template?.fontId),
+    // Coerced, not trusted: the renderers interpolate this into `style`
+    // attributes, and the column has never been validated on write. See
+    // `safe-accent.ts`.
+    accentColor: safeAccentColor(
+      template?.accentColor,
+      DEFAULT_ACCENT_COLOR,
+    ),
     logoUrl,
     // Identity — entity / signed canonical only, never the template.
     businessName: issuer.name,

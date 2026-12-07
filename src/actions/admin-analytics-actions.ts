@@ -9,9 +9,16 @@ import {
   vendors,
   usageTracking,
   userSubscriptions,
+  outboundInvoices,
   pricingTiers,
+  userFeatureGrants,
 } from "@/db/schema";
-import { desc, eq, gte, sql } from "drizzle-orm";
+import { FEATURES } from "@/lib/features/registry";
+import {
+  REQUESTED_ISSUING_TIERS,
+  type IssuingTierId,
+} from "@/lib/outbound/issuing-tiers";
+import { and, desc, eq, gte, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { BYOK_MONTHLY_INVOICE_CAP } from "@/lib/effective-tier";
 
 export interface AdminAnalyticsUserRow {
@@ -20,6 +27,12 @@ export interface AdminAnalyticsUserRow {
   name: string | null;
   companyName: string | null;
   isAdmin: boolean;
+  /** Internal account (ours or a test): shown here, left out of every stat. */
+  excludeFromStats: boolean;
+  /** An admin let this account send email from outside Israel. */
+  emailAbroad: boolean;
+  /** Daily document tier an admin granted on request; "auto" = by account age. */
+  issuingTier: IssuingTierId;
   /** ISO timestamp. Postgres-js + drizzle `sql` tag returns timestamps as
    * strings; keeping the wire format uniform avoids Date / string branching
    * on the client. */
@@ -44,15 +57,26 @@ export interface AdminAnalyticsUserRow {
   apiKeyHint: string | null;
 }
 
+/**
+ * Every number below leaves out accounts flagged `exclude_from_stats`; the
+ * user table still lists them, with a badge.
+ */
 export interface AdminAnalyticsOverview {
   totalUsers: number;
   adminUsers: number;
+  /** Accounts left out of these numbers. */
+  excludedUsers: number;
   totalInvoices: number;
   invoicesThisMonth: number;
   newUsersThisMonth: number;
   activeUsers7d: number;
   activeUsers30d: number;
   totalLlmCostUsd: number;
+  /** Users with at least one non-draft outgoing document. */
+  outboundUsers: number;
+  /** Non-draft outgoing documents (voided and credit notes included). */
+  outboundDocuments: number;
+  outboundDocumentsThisMonth: number;
 }
 
 export interface AdminAnalyticsData {
@@ -119,6 +143,12 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
   // conversion, but for raw sql we have to pass an ISO string ourselves.
   const startOfMonthIso = startOfMonth.toISOString();
 
+  // Accounts left out of every stat below (ours and test accounts).
+  const excludedUserIds = db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.excludeFromStats, true));
+
   // Per-user invoice aggregates (all time).
   const invoiceAggregates = await db
     .select({
@@ -175,6 +205,7 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       name: users.name,
       companyName: users.companyName,
       isAdmin: users.isAdmin,
+      excludeFromStats: users.excludeFromStats,
       createdAt: users.createdAt,
       tierName: pricingTiers.name,
       tierCode: pricingTiers.code,
@@ -204,6 +235,38 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
     BYOK_MONTHLY_INVOICE_CAP,
   );
 
+  const abroadRows = await db
+    .select({
+      userId: userFeatureGrants.userId,
+      feature: userFeatureGrants.feature,
+    })
+    .from(userFeatureGrants)
+    .where(
+      and(
+        inArray(userFeatureGrants.feature, [
+          FEATURES.EMAIL_OUTSIDE_ISRAEL,
+          ...REQUESTED_ISSUING_TIERS.map((t) => t.feature),
+        ]),
+        isNull(userFeatureGrants.revokedAt),
+        sql`(${userFeatureGrants.expiresAt} IS NULL OR ${userFeatureGrants.expiresAt} > now())`,
+      ),
+    );
+  const emailAbroad = new Set(
+    abroadRows
+      .filter((r) => r.feature === FEATURES.EMAIL_OUTSIDE_ISRAEL)
+      .map((r) => r.userId),
+  );
+  // Highest requested tier per account (the limit resolver picks the max too).
+  const issuingTier = new Map<string, { id: IssuingTierId; perDay: number }>();
+  for (const r of abroadRows) {
+    const t = REQUESTED_ISSUING_TIERS.find((x) => x.feature === r.feature);
+    if (!t) continue;
+    const cur = issuingTier.get(r.userId);
+    if (!cur || t.perDay > cur.perDay) {
+      issuingTier.set(r.userId, { id: t.id, perDay: t.perDay });
+    }
+  }
+
   const rows: AdminAnalyticsUserRow[] = userRows.map((u) => {
     const agg = invoiceAggMap.get(u.id);
     // Mirror the BYOK check from `isUserByok` — ciphertext + validated_at
@@ -229,6 +292,9 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       name: u.name,
       companyName: u.companyName,
       isAdmin: u.isAdmin,
+      excludeFromStats: u.excludeFromStats,
+      emailAbroad: emailAbroad.has(u.id),
+      issuingTier: issuingTier.get(u.id)?.id ?? "auto",
       createdAt: u.createdAt ? toIsoOrNull(u.createdAt) : null,
       tierName: u.tierName ?? "Free",
       tierCode: u.tierCode ?? "free",
@@ -247,13 +313,15 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
   });
 
   // Overview stats.
-  const [{ totalUsers, adminUsers, newUsersThisMonth }] = await db
-    .select({
-      totalUsers: sql<number>`count(*)::int`,
-      adminUsers: sql<number>`count(*) filter (where ${users.isAdmin} = true)::int`,
-      newUsersThisMonth: sql<number>`count(*) filter (where ${users.createdAt} >= ${startOfMonthIso})::int`,
-    })
-    .from(users);
+  const [{ totalUsers, adminUsers, excludedUsers, newUsersThisMonth }] =
+    await db
+      .select({
+        totalUsers: sql<number>`count(*) filter (where not ${users.excludeFromStats})::int`,
+        adminUsers: sql<number>`count(*) filter (where ${users.isAdmin} = true and not ${users.excludeFromStats})::int`,
+        excludedUsers: sql<number>`count(*) filter (where ${users.excludeFromStats})::int`,
+        newUsersThisMonth: sql<number>`count(*) filter (where ${users.createdAt} >= ${startOfMonthIso} and not ${users.excludeFromStats})::int`,
+      })
+      .from(users);
 
   const [invoiceOverview] = await db
     .select({
@@ -261,25 +329,53 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       invoicesThisMonth: sql<number>`count(*) filter (where ${invoices.createdAt} >= ${startOfMonthIso})::int`,
       totalLlmCostUsd: sql<string>`coalesce(sum(${invoices.llmCostUsd}), 0)::text`,
     })
-    .from(invoices);
+    .from(invoices)
+    .where(notInArray(invoices.userId, excludedUserIds));
 
   const [{ activeUsers7d }] = await db
     .select({
       activeUsers7d: sql<number>`count(distinct ${invoices.userId})::int`,
     })
     .from(invoices)
-    .where(gte(invoices.updatedAt, sevenDaysAgo));
+    .where(
+      and(
+        gte(invoices.updatedAt, sevenDaysAgo),
+        notInArray(invoices.userId, excludedUserIds),
+      ),
+    );
 
   const [{ activeUsers30d }] = await db
     .select({
       activeUsers30d: sql<number>`count(distinct ${invoices.userId})::int`,
     })
     .from(invoices)
-    .where(gte(invoices.updatedAt, thirtyDaysAgo));
+    .where(
+      and(
+        gte(invoices.updatedAt, thirtyDaysAgo),
+        notInArray(invoices.userId, excludedUserIds),
+      ),
+    );
+
+  // Outgoing invoices actually issued (anything past draft), not deleted.
+  const [outboundOverview] = await db
+    .select({
+      outboundUsers: sql<number>`count(distinct ${outboundInvoices.userId})::int`,
+      outboundDocuments: sql<number>`count(*)::int`,
+      outboundDocumentsThisMonth: sql<number>`count(*) filter (where ${outboundInvoices.issuedAt} >= ${startOfMonthIso})::int`,
+    })
+    .from(outboundInvoices)
+    .where(
+      and(
+        ne(outboundInvoices.status, "draft"),
+        isNull(outboundInvoices.deletedAt),
+        notInArray(outboundInvoices.userId, excludedUserIds),
+      ),
+    );
 
   const overview: AdminAnalyticsOverview = {
     totalUsers,
     adminUsers,
+    excludedUsers,
     newUsersThisMonth,
     totalInvoices: invoiceOverview?.totalInvoices ?? 0,
     invoicesThisMonth: invoiceOverview?.invoicesThisMonth ?? 0,
@@ -288,9 +384,15 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
     totalLlmCostUsd: invoiceOverview?.totalLlmCostUsd
       ? Number(invoiceOverview.totalLlmCostUsd)
       : 0,
+    outboundUsers: outboundOverview?.outboundUsers ?? 0,
+    outboundDocuments: outboundOverview?.outboundDocuments ?? 0,
+    outboundDocumentsThisMonth:
+      outboundOverview?.outboundDocumentsThisMonth ?? 0,
   };
 
-  const topUsersByInvoices = [...rows]
+  const countedRows = rows.filter((r) => !r.excludeFromStats);
+
+  const topUsersByInvoices = [...countedRows]
     .sort((a, b) => b.totalInvoices - a.totalInvoices)
     .slice(0, 10)
     .map((r) => ({
@@ -300,7 +402,7 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       totalInvoices: r.totalInvoices,
     }));
 
-  const topUsersThisMonth = [...rows]
+  const topUsersThisMonth = [...countedRows]
     .sort((a, b) => b.currentMonthUsage - a.currentMonthUsage)
     .slice(0, 10)
     .map((r) => ({
@@ -310,9 +412,11 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       currentMonthUsage: r.currentMonthUsage,
     }));
 
-  const recentlyActiveUsers = [...rows]
+  const recentlyActiveUsers = [...countedRows]
     .filter((r) => r.lastActivityAt != null)
-    .sort((a, b) => timestampMs(b.lastActivityAt) - timestampMs(a.lastActivityAt))
+    .sort(
+      (a, b) => timestampMs(b.lastActivityAt) - timestampMs(a.lastActivityAt),
+    )
     .slice(0, 10)
     .map((r) => ({
       id: r.id,

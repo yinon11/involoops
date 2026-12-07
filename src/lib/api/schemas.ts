@@ -23,7 +23,12 @@ import {
   MAX_LINE_DESCRIPTION_LENGTH,
 } from "@/lib/documents/invoice-limits";
 import { DOCUMENT_TYPES } from "@/lib/documents/types";
+import {
+  EXPENSE_CATEGORY_KEYS,
+  EXPENSE_CATEGORY_MAX_LENGTH,
+} from "@/lib/invoices/expense-category";
 import { TEMPLATE_DESIGN_IDS } from "@/types/template";
+import { CUSTOMER_LIMITS } from "@/lib/customers/limits";
 
 const decimal = z
   .string()
@@ -47,12 +52,12 @@ export const customerCreateSchema = z.object({
   name: z
     .string()
     .min(1)
-    .max(255)
+    .max(CUSTOMER_LIMITS.name)
     .describe("Display name shown on issued invoices. Required."),
   email: z
     .string()
     .email()
-    .max(255)
+    .max(CUSTOMER_LIMITS.email)
     .meta({
       example: "customer@example.com",
       description:
@@ -63,13 +68,13 @@ export const customerCreateSchema = z.object({
     .nullable(),
   phone: z
     .string()
-    .max(50)
+    .max(CUSTOMER_LIMITS.phone)
     .describe("Free-form phone number. Stored verbatim; no E.164 normalisation.")
     .optional()
     .nullable(),
   address: z
     .string()
-    .max(2000)
+    .max(CUSTOMER_LIMITS.address)
     .describe(
       "Multi-line postal address. Snapshotted onto each issued invoice at " +
         "issue time — later edits do not rewrite history.",
@@ -78,7 +83,7 @@ export const customerCreateSchema = z.object({
     .nullable(),
   tax_id: z
     .string()
-    .max(100)
+    .max(CUSTOMER_LIMITS.taxId)
     .describe(
       "Customer's tax / VAT registration number (e.g. Israeli ח.פ. or Osek " +
         "Murshe number). Printed on the invoice and required for B2B invoices " +
@@ -88,7 +93,7 @@ export const customerCreateSchema = z.object({
     .nullable(),
   notes: z
     .string()
-    .max(4000)
+    .max(CUSTOMER_LIMITS.notes)
     .describe(
       "Internal notes — never rendered on issued PDFs or sent to the customer.",
     )
@@ -99,6 +104,73 @@ export type CustomerCreate = z.infer<typeof customerCreateSchema>;
 
 export const customerUpdateSchema = customerCreateSchema.partial();
 export type CustomerUpdate = z.infer<typeof customerUpdateSchema>;
+
+export const CUSTOMER_BULK_MAX_ITEMS = 500;
+
+/**
+ * `POST /customers/bulk`. Items are validated one by one in the handler
+ * (against `customerCreateSchema`), so one bad item fails alone instead of
+ * rejecting the whole request; the array bound is enforced here.
+ */
+export const customerBulkSchema = z.object({
+  customers: z
+    .array(z.unknown())
+    .min(1)
+    .max(CUSTOMER_BULK_MAX_ITEMS)
+    .describe(
+      `Up to ${CUSTOMER_BULK_MAX_ITEMS} customers, each shaped like the ` +
+        "`POST /customers` body. Results come back in the same order.",
+    ),
+  on_duplicate: z
+    .enum(["skip", "update"])
+    .default("skip")
+    .describe(
+      "What to do when an item matches an existing customer (by tax_id, then " +
+        "email, then case-insensitive name). `skip` leaves the existing record " +
+        "unchanged; `update` overwrites its fields with the item's non-empty " +
+        "values — omitted or empty fields never blank existing data.",
+    ),
+});
+export type CustomerBulk = z.infer<typeof customerBulkSchema>;
+
+/** Docs-only twin of `customerBulkSchema` with the item shape spelled out. */
+export const customerBulkDocSchema = customerBulkSchema.extend({
+  customers: z.array(customerCreateSchema).min(1).max(CUSTOMER_BULK_MAX_ITEMS),
+});
+
+/**
+ * MCP input for `bulk_create_customers`. The SDK validates a tool's whole
+ * input before the handler runs, so the strict `customerBulkDocSchema`
+ * would reject all 500 items over one bad email. Each item here lists the
+ * create_customer fields (so an agent still sees the shape) but accepts any
+ * value; `runCustomerBulk` validates every item on its own and reports the
+ * bad ones as `failed`.
+ */
+function describedText(field: z.ZodType): string {
+  let f: z.ZodType | undefined = field;
+  while (f) {
+    if (f.description) return f.description;
+    f = "unwrap" in f && typeof f.unwrap === "function" ? (f.unwrap() as z.ZodType) : undefined;
+  }
+  return "";
+}
+const customerBulkLooseItem = z.looseObject(
+  Object.fromEntries(
+    Object.entries(customerCreateSchema.shape).map(([key, field]) => {
+      const loose = z.unknown().describe(
+        `${key === "name" ? "String" : "String or null"}. ${describedText(field)}`.trim(),
+      );
+      return [key, key === "name" ? loose : loose.optional()];
+    }),
+  ),
+);
+export const customerBulkMcpSchema = customerBulkSchema.extend({
+  customers: z
+    .array(customerBulkLooseItem)
+    .min(1)
+    .max(CUSTOMER_BULK_MAX_ITEMS)
+    .describe(customerBulkSchema.shape.customers.description ?? ""),
+});
 
 // ---------- Template ----------
 
@@ -814,6 +886,14 @@ export const deviceRefreshSchema = z.object({
 });
 export type DeviceRefresh = z.infer<typeof deviceRefreshSchema>;
 
+export const deviceGoogleSchema = z.object({
+  code: z.string().min(1).max(2048),
+  code_verifier: z.string().min(43).max(128),
+  device_name: z.string().min(1).max(120).optional(),
+  locale: z.enum(["en", "he"]).optional(),
+});
+export type DeviceGoogle = z.infer<typeof deviceGoogleSchema>;
+
 // ---------- Inbound expenses ----------
 
 export const expensePatchSchema = z
@@ -826,6 +906,22 @@ export const expensePatchSchema = z
     vat_amount: decimal.nullable().optional(),
     amount_without_vat: decimal.nullable().optional(),
     description: z.string().max(4000).nullable().optional(),
+    expense_category: z
+      .string()
+      .max(EXPENSE_CATEGORY_MAX_LENGTH)
+      .nullable()
+      .meta({
+        example: "vehicle",
+        description:
+          "What was purchased. Free text, because the extraction LLM writes " +
+          "labels like `computer` or `office furniture` here and the " +
+          "depreciation schedule prints them verbatim. Send one of " +
+          `\`${EXPENSE_CATEGORY_KEYS.join("\`, \`")}\` ` +
+          "and the response's `expense_category_key` comes back as that same " +
+          "key; any other label is folded into the nearest one. Empty string " +
+          "or null clears it.",
+      })
+      .optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: "At least one field is required",

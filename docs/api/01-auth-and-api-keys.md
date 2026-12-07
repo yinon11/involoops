@@ -119,6 +119,15 @@ Per-user Anthropic keys (already in `users` table, AES-256-GCM) are unchanged. T
 
 ## Test mode (`inv_test_*`)
 
+**What ships today.** There is no sandbox business entity yet: a test key reads and writes the account's real records. To keep that safe, a test key is refused with `403 live_mode_required` on every call that cannot be undone or that reaches someone outside the account:
+
+- every `outbound:issue` endpoint and MCP tool (issue, send, credit note, void, mark paid, SHAAM decision, cancel queued send) — `LIVE_ONLY_SCOPES` in `src/lib/api/scopes.ts`;
+- `POST /outbound-invoices/{id}/reverse-charge/consent`, which emails the buyer (`liveOnly` in the route options).
+
+Reads, drafts, customers, templates and uploads work with a test key. The check runs after the scope check, so a test key may hold `outbound:issue` and still be refused.
+
+**Planned (not built):**
+
 - Test keys can only act on a business entity flagged `mode = "test"` (new column on `business_entities`, default `"live"`).
 - SHAAM submissions are skipped (status auto-transitions to `NOT_APPLICABLE`).
 - Outbound emails go to a sink address (`SES_TEST_SINK_EMAIL`) instead of the customer.

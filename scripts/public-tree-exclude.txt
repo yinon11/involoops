@@ -59,3 +59,6 @@ docs/ita-compliance/KNOWN_ISSUES.md             # Form 513 blockers + production
 docs/ita-compliance/spec-audit-v2.md            # internal audit; cites the withheld ITA PDFs
 docs/ita-compliance/shaam-rejection-plan.md     # superseded internal plan
 docs/ita-compliance/uniform-structure-v1.31-rewrite.md  # session review handoff
+
+# --- Added 2026-12-07 -------------------------------------------------------
+docs/invoice4u-payment-link-behavior.md  # internal note on a competitor feature to copy

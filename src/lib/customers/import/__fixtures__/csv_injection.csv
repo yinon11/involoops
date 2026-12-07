@@ -1,0 +1,3 @@
+Name,Email,Notes
+,"=HYPERLINK(""http://evil.example"",""click"")",+cmd
+Fine,fine@example.com,@SUM(A1)

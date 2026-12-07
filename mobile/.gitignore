@@ -41,3 +41,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Store and internal builds downloaded by `eas build`. These are ~140 MB
+# each and land in this directory as build-<timestamp>.apk.
+*.apk
+*.aab
+*.ipa

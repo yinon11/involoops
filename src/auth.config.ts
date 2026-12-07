@@ -53,6 +53,8 @@ function isPublicRoute(pathname: string): boolean {
     path === "/contact" ||
     path === "/learn" ||
     path.startsWith("/learn/") ||
+    // Free-invoicing comparison landing page.
+    path === "/free-invoice" ||
     // Product guide and API reference. English-only, linked from the public
     // footer. The markdown under docs/user-guide is what /developers/guide renders.
     path.startsWith("/developers") ||
@@ -66,10 +68,18 @@ function isPublicRoute(pathname: string): boolean {
     // Reverse-charge consent: the buyer has no account; the link token is
     // the credential, checked by the page and the sign action.
     path.startsWith("/consent/") ||
+    // Public payment pages. The payer has no account; the unguessable slug
+    // identifies the sale, and the page and its action re-read everything
+    // that matters from the database.
+    path.startsWith("/pay/") ||
     path.startsWith("/api/auth") ||
     path.startsWith("/api/webhooks/ses") ||
     path.startsWith("/api/webhooks/gmail") ||
     path.startsWith("/api/webhooks/stripe") ||
+    // Clearing-provider callbacks. The unguessable per-connection token in
+    // the URL is the credential, checked by the handler; the provider has no
+    // session and must not be redirected to /login.
+    path.startsWith("/api/webhooks/payments/") ||
     path.startsWith("/api/cron/") ||
     // Public REST API + MCP — bearer API keys authenticate inside the handlers.
     path.startsWith("/api/v1") ||

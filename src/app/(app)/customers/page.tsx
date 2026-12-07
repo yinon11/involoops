@@ -7,21 +7,29 @@ import {
   CustomerListClient,
   type CustomerRow,
 } from "@/features/generator/components/customers/customer-list-client";
-import { Users } from "lucide-react";
-import { ensureCapOrNotFound } from "@/lib/team/enforce";
+import Link from "next/link";
+import { Upload, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ensureCapOrNotFound, hasCap } from "@/lib/team/enforce";
 
 export const metadata = {
   title: "Customers",
   robots: { index: false, follow: false },
 };
 
-export default async function CustomersPage() {
+export default async function CustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const openCreate = (await searchParams).new === "1";
   await requireGeneratorAccess();
   await ensureCapOrNotFound("view_customers");
 
-  const [customers, dict] = await Promise.all([
+  const [customers, dict, canManage] = await Promise.all([
     getCustomersWithStats(),
     getDictionary(),
+    hasCap("manage_customers"),
   ]);
 
   const rows: CustomerRow[] = customers.map((c) => ({
@@ -64,7 +72,21 @@ export default async function CustomersPage() {
             <p className="text-sm text-muted-foreground">{L.list.subtitle}</p>
           </div>
         </div>
-        <CustomerCreateDialog labels={createDialogLabels} />
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <Button asChild variant="outline">
+              <Link href="/customers/import">
+                <Upload className="me-2 h-4 w-4" />
+                {L.import.cta}
+              </Link>
+            </Button>
+          )}
+          <CustomerCreateDialog
+            key={openCreate ? "new" : "list"}
+            labels={createDialogLabels}
+            defaultOpen={openCreate}
+          />
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -77,9 +99,19 @@ export default async function CustomersPage() {
             <p className="mx-auto max-w-md text-sm text-slate-500">
               {L.list.emptyBody}
             </p>
-            <CustomerCreateDialog
-              labels={{ ...createDialogLabels, triggerLabel: L.list.emptyCta }}
-            />
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <CustomerCreateDialog
+                labels={{ ...createDialogLabels, triggerLabel: L.list.emptyCta }}
+              />
+              {canManage && (
+                <Button asChild variant="outline">
+                  <Link href="/customers/import">
+                    <Upload className="me-2 h-4 w-4" />
+                    {L.import.cta}
+                  </Link>
+                </Button>
+              )}
+            </div>
           </CardContent>
         </Card>
       ) : (

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
-import { brand, usePalette } from "@/theme";
+import { Text, View } from "react-native";
+import { TextButton } from "@/components/ui";
+import { Card } from "@/components/ui/card";
+import { color, font, radius, space } from "@/theme";
 
-/** Rounded card with a title row; the whole app's chart sections live in these. */
+/** White card with a title row and an optional trailing link. */
 export function SectionCard({
   title,
   action,
@@ -10,31 +12,19 @@ export function SectionCard({
   children,
 }: {
   title: string;
-  /** Short trailing link, e.g. "All vendors". */
   action?: string;
   onAction?: () => void;
   children: ReactNode;
 }) {
-  const colors = usePalette();
   return (
-    <View
-      style={{
-        backgroundColor: colors.field,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        padding: 16,
-        gap: 14,
-      }}
-    >
+    <Card radius={radius.card} padding={space.cardWide} style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Text style={{ flex: 1, color: colors.label, fontSize: 16, fontWeight: "700" }}>{title}</Text>
-        {action && onAction ? (
-          <Pressable onPress={onAction} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={{ color: brand.violet, fontSize: 13, fontWeight: "600" }}>{action} ›</Text>
-          </Pressable>
-        ) : null}
+        <Text style={{ flex: 1, fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
+          {title}
+        </Text>
+        {action && onAction ? <TextButton label={action} onPress={onAction} size={13} /> : null}
       </View>
       {children}
-    </View>
+    </Card>
   );
 }

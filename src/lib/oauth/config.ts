@@ -3,6 +3,14 @@ import { SCOPES, type Scope } from "@/lib/api/scopes";
 /** Hosted Claude surfaces (Claude.ai, Desktop, mobile, Cowork). */
 export const CLAUDE_REDIRECT_URI = "https://claude.ai/api/mcp/auth_callback";
 
+/**
+ * ChatGPT's stable connector callback, used when the authorization server
+ * returns `iss` on every authorization response. Otherwise ChatGPT uses
+ * `https://chatgpt.com/connector/oauth/<callback id>`.
+ */
+export const CHATGPT_REDIRECT_URI =
+  "https://chatgpt.com/connector_platform_oauth_redirect";
+
 const OIDC_SCOPES = ["openid", "offline_access"] as const;
 
 export function oauthIssuer(): string | null {
@@ -51,11 +59,12 @@ export function oauthRedirectUris(): string[] {
 
 /**
  * Redirects a dynamically registered client may use.
- * Hosted Claude uses one fixed callback. Claude Code uses RFC 8252
- * loopback with an ephemeral port and the path `/callback`.
+ * Hosted Claude and ChatGPT each use a fixed callback. ChatGPT may also
+ * use `https://chatgpt.com/connector/oauth/<callback id>`. Claude Code
+ * uses RFC 8252 loopback with an ephemeral port and the path `/callback`.
  */
 export function isAllowedOauthRedirect(uri: string): boolean {
-  if (uri === CLAUDE_REDIRECT_URI) return true;
+  if (uri === CLAUDE_REDIRECT_URI || isChatGptRedirect(uri)) return true;
   let url: URL;
   try {
     url = new URL(uri);
@@ -71,6 +80,24 @@ export function isAllowedOauthRedirect(uri: string): boolean {
     if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
   }
   return true;
+}
+
+function isChatGptRedirect(uri: string): boolean {
+  if (uri === CHATGPT_REDIRECT_URI) return true;
+  let url: URL;
+  try {
+    url = new URL(uri);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.hostname !== "chatgpt.com") return false;
+  if (url.username || url.password || url.search || url.hash || url.port) {
+    return false;
+  }
+  const prefix = "/connector/oauth/";
+  if (!url.pathname.startsWith(prefix)) return false;
+  const id = url.pathname.slice(prefix.length);
+  return /^[A-Za-z0-9_-]+$/.test(id);
 }
 
 function isAllowedDevRedirect(value: string): boolean {

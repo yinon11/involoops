@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n";
 const container = "mx-auto max-w-6xl px-4 sm:px-6 lg:px-10";
 
 type NavLabels = {
+  demo: string;
   studio: string;
   insights: string;
   ai: string;
@@ -35,6 +36,7 @@ export function MarketingHeader({
 }) {
   const home = localePath("/", locale);
   const items = [
+    { href: `${home}#demo`, label: nav.demo },
     { href: `${home}#studio`, label: nav.studio },
     { href: `${home}#insights`, label: nav.insights },
     { href: `${home}#ai`, label: nav.ai },
@@ -73,7 +75,7 @@ export function MarketingHeader({
             <a
               key={item.href}
               href={item.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-foreground/80 transition hover:bg-secondary hover:text-foreground"
+              className="whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-foreground/80 transition hover:bg-secondary hover:text-foreground xl:px-3"
             >
               {item.label}
             </a>

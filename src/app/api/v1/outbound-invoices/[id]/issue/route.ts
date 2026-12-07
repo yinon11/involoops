@@ -62,6 +62,14 @@ export async function POST(
         if (/not found/i.test(result.error)) {
           throw apiErrors.notFound("Outbound invoice");
         }
+        if (result.accountDailyLimit) {
+          throw new ApiError({
+            code: "rate_limited",
+            status: 429,
+            title: "Daily document limit reached for this account",
+            detail: result.error,
+          });
+        }
         if (result.customerDailyLimit) {
           throw new ApiError({
             code: "rate_limited",
@@ -127,6 +135,20 @@ export async function POST(
           archive_chain_sequence: result.archiveChainSequence,
           shaam_status: result.shaamStatus,
           allocation_number: result.allocationNumber,
+          ...(result.autoSend
+            ? {
+                auto_send: {
+                  outcome: result.autoSend.outcome,
+                  ...("to" in result.autoSend ? { to: result.autoSend.to } : {}),
+                  ...(result.autoSend.outcome === "sent"
+                    ? { handed_kind: result.autoSend.handedKind }
+                    : {}),
+                  ...(result.autoSend.outcome === "failed"
+                    ? { error: result.autoSend.error }
+                    : {}),
+                },
+              }
+            : {}),
         },
       };
     },

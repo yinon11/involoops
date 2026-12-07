@@ -8,6 +8,7 @@ import {
   type ConsentSnapshot,
 } from "@/lib/outbound/reverse-charge-consent";
 import { sendReverseChargeConsentEmail } from "@/lib/email/reverse-charge-consent";
+import { guardUserEmailSend } from "@/lib/email/send-guard";
 import {
   reverseChargeConsentRequestSchema,
   type ReverseChargeConsentRequest,
@@ -46,6 +47,8 @@ export async function POST(
       scopes: ["outbound:write"],
       body: reverseChargeConsentRequestSchema,
       idempotency: "required",
+      // Emails the buyer a signature link.
+      liveOnly: true,
     },
     async ({ ctx, body }) => {
       const input = body as ReverseChargeConsentRequest;
@@ -78,14 +81,22 @@ export async function POST(
         const locale: ConsentLocale = created.language === "en" ? "en" : "he";
         const link = `${appOrigin()}/consent/${encodeURIComponent(created.rawToken)}?lang=${locale}`;
         const snapshot: ConsentSnapshot = created.snapshot;
-        const sent = await sendReverseChargeConsentEmail({
-          to: created.recipientEmail,
-          token: created.rawToken,
-          sellerName: snapshot.seller.name,
-          amount: `${snapshot.subtotal} ${snapshot.currency}`,
-          expiresAt: created.expiresAt,
-          locale,
+        // A refused send still returns the link, so it can be shared by hand.
+        const allowed = await guardUserEmailSend({
+          userId: ctx.user.id,
+          documentId: null,
+          userText: [snapshot.seller.name],
         });
+        const sent = allowed.ok
+          ? await sendReverseChargeConsentEmail({
+              to: created.recipientEmail,
+              token: created.rawToken,
+              sellerName: snapshot.seller.name,
+              amount: `${snapshot.subtotal} ${snapshot.currency}`,
+              expiresAt: created.expiresAt,
+              locale,
+            })
+          : allowed;
         return {
           status: 200,
           body: {

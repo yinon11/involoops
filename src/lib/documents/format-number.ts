@@ -3,6 +3,9 @@ import { DOCUMENT_TYPE_PREFIX, type DocumentType } from "./types";
 /** Zero-pad width for the sequence portion of a formatted number. */
 export const SEQUENCE_NUMBER_WIDTH = 6;
 
+/** Upper bound for a series' starting number; well past any real series. */
+export const MAX_SERIES_START = 9_999_999;
+
 /**
  * Pure, deterministic formatter for a document's user-visible number.
  * Shape: `{taxYear}-{prefix}-{seq:06d}`, e.g. `2026-TI-000042`.

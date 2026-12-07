@@ -26,6 +26,26 @@ export const invoiceStatusEnum = [
 ] as const;
 export const extractionMethodEnum = ["text", "vision", "manual"] as const;
 
+/**
+ * How the document reached the account. Written at insert time by whichever
+ * intake ran; NULL means we do not know, which is true of rows that predate
+ * the column and could not be attributed by the 0062 backfill.
+ *
+ *   mobile  captured or picked in the phone app (device-token upload job)
+ *   web     uploaded in the browser
+ *   email   forwarded to the user's invoice inbox and taken by the Gmail intake
+ *   api     created through the public REST API with an API key
+ *   issued  the income mirror of a document this business issued itself
+ */
+export const invoiceSourceEnum = [
+  "mobile",
+  "web",
+  "email",
+  "api",
+  "issued",
+] as const;
+export type InvoiceSource = (typeof invoiceSourceEnum)[number];
+
 export const invoices = pgTable(
   "invoices",
   {
@@ -59,6 +79,8 @@ export const invoices = pgTable(
     extractionMethod: text("extraction_method", {
       enum: extractionMethodEnum,
     }),
+    /** See `invoiceSourceEnum`. NULL = unknown, not "none". */
+    source: text({ enum: invoiceSourceEnum }),
     extractionConfidence: numeric("extraction_confidence", {
       precision: 3,
       scale: 2,

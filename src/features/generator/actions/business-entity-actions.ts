@@ -111,7 +111,36 @@ export async function updateMyBusinessEntity(
   input: BusinessEntityUpdateInput,
 ): Promise<UpdateBusinessEntityResult> {
   const userId = await requireUserId();
-  const parsed = UPDATE_SCHEMA.parse(input);
+  return updateBusinessEntityForUser(userId, input);
+}
+
+/**
+ * The website form and the phone app share this save. The caller passes
+ * the user id it has already authenticated.
+ */
+export async function updateBusinessEntityForUser(
+  userId: string,
+  input: BusinessEntityUpdateInput,
+): Promise<UpdateBusinessEntityResult> {
+  // `safeParse`, not `parse`. Every other validation failure in this
+  // action comes back as `{ ok: false, error }`; a throw here crossed
+  // the server-action boundary instead, and the form's catch-all
+  // rendered whatever came back — a ZodError's JSON issue dump in
+  // development, Next's opaque digest line in production. Saving the
+  // first-time setup form with the tax ID filled in and the legal name
+  // still blank was enough to hit it, which is the most likely order
+  // for someone to fill that form in.
+  const result = UPDATE_SCHEMA.safeParse(input);
+  if (!result.success) {
+    // The schema's own messages are written to be shown as-is ("Legal
+    // name is required"). The form checks the two fields a person can
+    // actually get wrong before it calls, and in their own language, so
+    // this is the backstop for a direct caller rather than the message
+    // a user normally reads.
+    const issue = result.error.issues[0];
+    return { ok: false, error: issue?.message ?? "Invalid business details." };
+  }
+  const parsed = result.data;
 
   const address: BusinessEntityAddress | null = parsed.address
     ? {

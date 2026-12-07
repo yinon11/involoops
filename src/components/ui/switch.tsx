@@ -19,7 +19,16 @@ const Switch = React.forwardRef<
   >
     <SwitchPrimitives.Thumb
       className={cn(
-        "pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+        // `translate-x` is physical and does not flip with the document
+        // direction. The Root is `inline-flex items-center`, so under
+        // `dir="rtl"` the thumb rests at the track's right edge and a
+        // positive translate pushes it straight out of the track — correct
+        // in English, broken in Hebrew, which is this product's default.
+        // The `rtl:` counterpart sends it the other way. Travel is
+        // unchanged: the track is 44px wide with a 2px transparent border
+        // and the thumb is 20px, so 20px (`translate-x-5`) lands it flush
+        // against the far edge.
+        "pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=unchecked]:translate-x-0 data-[state=checked]:translate-x-5 rtl:data-[state=checked]:-translate-x-5"
       )}
     />
   </SwitchPrimitives.Root>

@@ -5,13 +5,22 @@ import { db } from "@/db";
 import { customers, invoiceTemplates, vendors } from "@/db/schema";
 import { ApiError, apiErrors, shaamRefusalApiError } from "@/lib/api/errors";
 import {
+  customerBulkMcpSchema,
   customerCreateSchema,
   customerUpdateSchema,
   outboundInvoiceCreditNoteSchema,
   outboundInvoiceSendSchema,
 } from "@/lib/api/schemas";
 import { serializeCustomer } from "@/lib/api/serializers/customer";
+import {
+  CustomerNameConflictError,
+  insertCustomer,
+  updateCustomerFields,
+} from "@/lib/customers/service";
+import { runCustomerBulk } from "@/lib/customers/bulk-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { serializeBusinessEntity } from "@/lib/api/serializers/business-entity";
+import { taxAuthorityConnectionFor } from "@/lib/shaam/connection-state";
 import { serializeTemplate } from "@/lib/api/serializers/template";
 import { serializeVendor } from "@/lib/api/serializers/vendor";
 import {
@@ -48,7 +57,7 @@ import {
   mcpOutboundInvoiceDraftPatchSchema,
   toMcpOutboundInvoice,
 } from "./line-items";
-import { requireMcpAuth } from "./auth";
+import { HELP_AGENT_KEY_ID, requireMcpAuth } from "./auth";
 import { registerExpenseAnalyticsTools } from "./expense-tools";
 import { runTool } from "./respond";
 
@@ -120,7 +129,8 @@ export function registerInvoloopsTools(server: McpServer): void {
     withTitle({
       title: "Get Business Entity",
       description:
-        "Return the legal issuing business entity for the authenticated account.",
+        "Return the legal issuing business entity for the authenticated " +
+        "account, including its Tax Authority connection state.",
       inputSchema: z.object({}),
       annotations: readOnlyAnnotations,
     }),
@@ -129,7 +139,10 @@ export function registerInvoloopsTools(server: McpServer): void {
         const { userId } = requireMcpAuth(ctx, ["me:read"]);
         const entity = await getBusinessEntityForUserOrNull(userId);
         if (!entity) throw apiErrors.notFound("Business entity");
-        return serializeBusinessEntity(entity);
+        return serializeBusinessEntity(
+          entity,
+          await taxAuthorityConnectionFor(entity.id),
+        );
       }),
   );
 
@@ -201,21 +214,17 @@ export function registerInvoloopsTools(server: McpServer): void {
       runTool(async () => {
         const { userId } = requireMcpAuth(ctx, ["customers:write"]);
         try {
-          const [row] = await db
-            .insert(customers)
-            .values({
-              userId,
-              name: args.name,
-              email: args.email ?? null,
-              phone: args.phone ?? null,
-              address: args.address ?? null,
-              taxId: args.tax_id ?? null,
-              notes: args.notes ?? null,
-            })
-            .returning();
+          const row = await insertCustomer(userId, {
+            name: args.name,
+            email: args.email,
+            phone: args.phone,
+            address: args.address,
+            taxId: args.tax_id,
+            notes: args.notes,
+          });
           return serializeCustomer(row);
         } catch (err) {
-          if (isUniqueViolation(err)) {
+          if (err instanceof CustomerNameConflictError) {
             throw new ApiError({
               code: "conflict",
               status: 409,
@@ -224,6 +233,33 @@ export function registerInvoloopsTools(server: McpServer): void {
           }
           throw err;
         }
+      }),
+  );
+
+  server.registerTool(
+    "bulk_create_customers",
+    withTitle({
+      title: "Bulk Create Customers",
+      description:
+        "Create up to 500 customers in one call — use this instead of calling " +
+        "create_customer in a loop. Each item has the create_customer shape and " +
+        "is validated on its own. Items matching an existing customer (by " +
+        "tax_id, then email, then case-insensitive name) are skipped, or with " +
+        "on_duplicate \"update\" patched with the item's non-empty fields. " +
+        "Returns a per-item result (created | updated | skipped | failed) in " +
+        "input order. Requires `customers:write`.",
+      inputSchema: customerBulkMcpSchema,
+      annotations: mutatingAnnotations({ destructive: false, idempotent: false }),
+    }),
+    async (args, ctx) =>
+      runTool(async () => {
+        const { userId } = requireMcpAuth(ctx, ["customers:write"]);
+        // One call is up to 500 writes; bound how often an agent can loop it.
+        const limited = await enforceRateLimit(`mcp-bulk-customers:${userId}`, 10, 60);
+        if (!limited.ok) {
+          throw apiErrors.rateLimited(limited.retryAfter, "Too many bulk_create_customers calls");
+        }
+        return runCustomerBulk(userId, args.customers, args.on_duplicate ?? "skip");
       }),
   );
 
@@ -241,24 +277,19 @@ export function registerInvoloopsTools(server: McpServer): void {
       runTool(async () => {
         const { userId } = requireMcpAuth(ctx, ["customers:write"]);
         const { id, ...body } = args;
-        const patch: Record<string, unknown> = { updatedAt: new Date() };
-        if (body.name !== undefined) patch.name = body.name;
-        if (body.email !== undefined) patch.email = body.email;
-        if (body.phone !== undefined) patch.phone = body.phone;
-        if (body.address !== undefined) patch.address = body.address;
-        if (body.tax_id !== undefined) patch.taxId = body.tax_id;
-        if (body.notes !== undefined) patch.notes = body.notes;
         try {
-          const [row] = await db
-            .update(customers)
-            .set(patch)
-            .where(and(eq(customers.id, id), eq(customers.userId, userId)))
-            .returning();
+          const row = await updateCustomerFields(userId, id, {
+            name: body.name,
+            email: body.email,
+            phone: body.phone,
+            address: body.address,
+            taxId: body.tax_id,
+            notes: body.notes,
+          });
           if (!row) throw apiErrors.notFound("Customer");
           return serializeCustomer(row);
         } catch (err) {
-          if (err instanceof ApiError) throw err;
-          if (isUniqueViolation(err)) {
+          if (err instanceof CustomerNameConflictError) {
             throw new ApiError({
               code: "conflict",
               status: 409,
@@ -400,10 +431,14 @@ export function registerInvoloopsTools(server: McpServer): void {
     }),
     async (args, ctx) =>
       runTool(async () => {
-        const { userId } = requireMcpAuth(ctx, ["outbound:write"]);
+        const { userId, extra } = requireMcpAuth(ctx, ["outbound:write"]);
         const caller = await callerFromUserId(userId);
         try {
           const row = await createOutboundInvoiceOp(caller, {
+            origin:
+              extra.apiKeyId === HELP_AGENT_KEY_ID
+                ? { via: "help_agent", userAgent: extra.userAgent }
+                : { via: "mcp", userAgent: extra.userAgent, client: extra.apiKeyName },
             documentType: args.document_type,
             templateId: args.template_id ?? null,
             customerId: args.customer_id ?? null,
@@ -499,7 +534,7 @@ export function registerInvoloopsTools(server: McpServer): void {
     withTitle({
       title: "Issue Invoice",
       description:
-        "Issue (sign + allocate number + archive) a draft outbound invoice. The printed date becomes today's date in Israel and must not be earlier than the previous document of the same type. Payment and value dates may be earlier. If the draft's invoice_date is not today, tell the user before calling this tool: \"The document will be dated today, [today]. The date you entered will be recorded as the payment/value date.\" A tax invoice or tax-invoice receipt with 0% VAT, no reverse charge, and a business that normally charges VAT is refused (422) unless `confirm_zero_vat` is true. Ask the user first — a VAT toggle left off by mistake becomes an irreversible document, and reverse charge is a different path that needs the buyer's signed consent. Requires `outbound:issue`. Calling this on an invoice that is no longer a draft is rejected (409) and does not allocate a second number.",
+        "Issue (sign + allocate number + archive) a draft outbound invoice. The printed date becomes today's date in Israel and must not be earlier than the previous document of the same type. Payment and value dates may be earlier. If the draft's invoice_date is not today, tell the user before calling this tool: \"The document will be dated today, [today]. The date you entered will be recorded as the payment/value date.\" A tax invoice or tax-invoice receipt with 0% VAT, no reverse charge, and a business that normally charges VAT is refused (422) unless `confirm_zero_vat` is true. Ask the user first — a VAT toggle left off by mistake becomes an irreversible document, and reverse charge is a different path that needs the buyer's signed consent. When the customer is set to auto-send, this call emails the issued PDF (or queues it while a Tax Authority allocation is pending). Do not call send_outbound_invoice again for that email. Requires `outbound:issue`. Calling this on an invoice that is no longer a draft is rejected (409) and does not allocate a second number.",
       inputSchema: idSchema.extend({
         confirm_zero_vat: z
           .boolean()
@@ -535,6 +570,14 @@ export function registerInvoloopsTools(server: McpServer): void {
           }
           if (/not found/i.test(result.error)) {
             throw apiErrors.notFound("Outbound invoice");
+          }
+          if (result.accountDailyLimit) {
+            throw new ApiError({
+              code: "rate_limited",
+              status: 429,
+              title: "Daily document limit reached for this account",
+              detail: result.error,
+            });
           }
           if (result.customerDailyLimit) {
             throw new ApiError({
@@ -595,6 +638,20 @@ export function registerInvoloopsTools(server: McpServer): void {
           archive_chain_sequence: result.archiveChainSequence,
           shaam_status: result.shaamStatus,
           allocation_number: result.allocationNumber,
+          ...(result.autoSend
+            ? {
+                auto_send: {
+                  outcome: result.autoSend.outcome,
+                  ...("to" in result.autoSend ? { to: result.autoSend.to } : {}),
+                  ...(result.autoSend.outcome === "sent"
+                    ? { handed_kind: result.autoSend.handedKind }
+                    : {}),
+                  ...(result.autoSend.outcome === "failed"
+                    ? { error: result.autoSend.error }
+                    : {}),
+                },
+              }
+            : {}),
         });
       }),
   );
@@ -841,14 +898,5 @@ export function registerInvoloopsTools(server: McpServer): void {
         });
         return { url: link.url, expires_in_seconds: link.expiresInSeconds };
       }),
-  );
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: string }).code === "23505"
   );
 }

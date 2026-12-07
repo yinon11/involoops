@@ -115,6 +115,11 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-${MINIO_ROOT_USER}}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD}}
       AWS_REGION: ${AWS_REGION:-us-east-1}
+      # The sandbox sends no email at all. These override .env.sandbox, so a key
+      # copied into that file never reaches the process.
+      OUTBOUND_EMAIL: "off"
+      SES_ACCESS_KEY_ID: ""
+      SES_SECRET_ACCESS_KEY: ""
       # Sandbox signs only with its own key. These override .env.sandbox so a
       # copied production SIGNING_PRIVATE_KEY_FILE cannot point this process
       # at the production PEM. SIGNING_KEY_ID stays in .env.sandbox.

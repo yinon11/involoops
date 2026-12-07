@@ -79,6 +79,8 @@ fi
 
 ssh -o BatchMode=yes -o ConnectTimeout=15 "${REMOTE}" "mkdir -p '${DEPLOY_PATH}'"
 
+# Excluded paths are also protected from --delete. backup_db/ holds the server's
+# database dumps and backup log, which exist only there.
 echo "==> Rsync project files (excludes local env secrets, node_modules, .git)..."
 rsync -avz \
   --delete \
@@ -96,6 +98,8 @@ rsync -avz \
   --exclude='.cursor' \
   --exclude='*.log' \
   --exclude='.DS_Store' \
+  --exclude='backup_db/' \
+  --exclude='.env*.bak*' \
   "${ROOT}/" "${REMOTE}:${DEPLOY_PATH}/"
 
 if [ -f "${ROOT}/${SANDBOX_ENV}" ]; then

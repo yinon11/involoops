@@ -1,7 +1,11 @@
+import { auth } from "@/auth";
 import { requireGeneratorAccess } from "@/lib/features/require-generator-access";
 import { getMyBusinessEntity } from "@/features/generator/actions/business-entity-actions";
 import { getDictionary } from "@/lib/i18n/server";
 import { BusinessEntityForm } from "@/components/settings/business-entity-form";
+import { InvoiceCopyCard } from "@/features/generator/components/outbound/invoice-copy-card";
+import { DocumentSeriesCard } from "@/features/generator/components/outbound/document-series-card";
+import { getDocumentSeries } from "@/features/generator/actions/document-series-actions";
 import { WithholdingCertificateCard } from "@/features/generator/components/outbound/withholding-certificate-card";
 import { todayInIsrael } from "@/lib/datetime/today";
 import { isWithholdingCertificateExpired } from "@/lib/documents/withholding-certificate";
@@ -25,10 +29,15 @@ export const metadata = {
 export default async function BusinessDetailsPage() {
   await requireGeneratorAccess();
 
-  const [entity, dict] = await Promise.all([
+  const [entity, dict, session] = await Promise.all([
     getMyBusinessEntity(),
     getDictionary(),
+    auth(),
   ]);
+  const accountEmail = session?.user?.email?.trim() ?? "";
+  const documentSeries = entity
+    ? await getDocumentSeries().catch(() => null)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -55,6 +64,21 @@ export default async function BusinessDetailsPage() {
         }}
         labels={dict.businessEntity}
       />
+
+      {documentSeries?.ok && (
+        <DocumentSeriesCard
+          taxYear={documentSeries.taxYear}
+          series={documentSeries.series}
+          canEdit={documentSeries.canEdit}
+        />
+      )}
+
+      {entity && accountEmail && (
+        <InvoiceCopyCard
+          accountEmail={accountEmail}
+          initialEnabled={entity.bccAccountOnInvoiceEmail}
+        />
+      )}
 
       {entity && (
         <WithholdingCertificateCard

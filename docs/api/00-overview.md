@@ -66,7 +66,6 @@ POST   /api/v1/outbound-invoices/{id}/void
 POST   /api/v1/outbound-invoices/{id}/credit-note  # issue reverse charge
 GET    /api/v1/outbound-invoices/{id}/pdf  # signed download URL
 GET    /api/v1/outbound-invoices/{id}/audit
-
 # Customers
 GET    /api/v1/customers
 POST   /api/v1/customers

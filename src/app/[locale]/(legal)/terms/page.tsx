@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const LAST_UPDATED = "October 5, 2026";
+const LAST_UPDATED = "December 6, 2026";
 
 export default async function TermsPage() {
   const locale = await getLocale();
@@ -88,7 +88,7 @@ export default async function TermsPage() {
         <li>You must provide accurate and complete information when creating an account.</li>
         <li>You are responsible for maintaining the confidentiality of your credentials and for all activities under your account.</li>
         <li>You agree to notify us immediately at <a href={`mailto:${contact}`}>{contact}</a> of any unauthorized access or security breach.</li>
-        <li>We reserve the right to suspend or terminate accounts that violate these Terms or are used in a manner harmful to the Service or other users.</li>
+        <li>We may suspend, restrict, or terminate any account at our sole discretion, as described in Section 14.</li>
       </ul>
 
       <h2>4. Fees, Plans, and Usage Limits</h2>
@@ -321,9 +321,18 @@ export default async function TermsPage() {
       <p>
         You may stop using the Service and request account deletion at any
         time by contacting{" "}
-        <a href={`mailto:${contact}`}>{contact}</a>. We may suspend
-        or terminate your access, with or without notice, if you violate these
-        Terms, misuse the Service, or if we are required to do so by law. Upon
+        <a href={`mailto:${contact}`}>{contact}</a>. We may suspend,
+        restrict, or terminate any account, or any part of its access
+        (including API keys and integrations), at any time and at our sole
+        discretion, with or without notice and with or without giving a
+        reason. Without limiting that discretion, this includes unusual or
+        excessive usage (for example, issuing a large number of documents in a
+        short time or through automated tools), suspected abuse, fraud or
+        misuse, a security risk to the Service or to other users, a breach of
+        these Terms, or where the law requires it. We may also set and change
+        usage limits, such as a maximum number of documents per day, for all
+        accounts or for an individual account. A suspended account keeps its
+        data, and you may contact us to ask for it to be restored. Upon
         termination, your right to use the Service ceases immediately. Before
         closing your account, export anything you need. Issued documents and
         the records the law requires us to keep are retained for the legal

@@ -60,7 +60,12 @@ export interface ReadinessSnapshot {
   };
 }
 
-const RENEW_WINDOW_DAYS = 14;
+/**
+ * How long before the refresh token lapses we start calling it "renew soon".
+ * Exported so the public API's connection state draws the line in the same
+ * place the onboarding UI does.
+ */
+export const RENEW_WINDOW_DAYS = 14;
 
 /**
  * Spec 09 — derives the tenant's onboarding state from three sources:

@@ -65,6 +65,8 @@ export default async function AdminUsersPage() {
         <h1 className="text-2xl font-bold tracking-tight">User analytics</h1>
         <p className="text-sm text-muted-foreground">
           Admin-only view of sign-ups, usage, and activity across every account.
+          {overview.excludedUsers > 0 &&
+            ` Stats leave out ${overview.excludedUsers} internal account${overview.excludedUsers === 1 ? "" : "s"}.`}
         </p>
       </div>
 
@@ -99,6 +101,11 @@ export default async function AdminUsersPage() {
           label="LLM cost (all time)"
           value={formatCost(overview.totalLlmCostUsd)}
           sub="sum of invoices.llm_cost_usd"
+        />
+        <StatCard
+          label="Outgoing documents"
+          value={overview.outboundDocuments.toLocaleString()}
+          sub={`${overview.outboundUsers.toLocaleString()} user${overview.outboundUsers === 1 ? "" : "s"} · ${overview.outboundDocumentsThisMonth.toLocaleString()} this month`}
         />
       </div>
 

@@ -1,3 +1,4 @@
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "@/db";
 import { deviceSessions, users } from "@/db/schema";
@@ -157,7 +158,7 @@ export async function authenticateDeviceAccess(opts: {
     .from(users)
     .where(eq(users.id, session.userId))
     .limit(1);
-  if (!userRow) throw apiErrors.invalidKey();
+  if (!userRow || isBlockedAccount(userRow.id)) throw apiErrors.invalidKey();
 
   void touchSession(session.id, opts.ip);
 

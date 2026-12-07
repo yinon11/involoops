@@ -10,6 +10,7 @@ import { PaymentBlock } from "@/features/generator/components/outbound/payment-b
 import { BankDetailsBlock } from "@/features/generator/components/outbound/bank-details-block";
 import { InvoiceTotalsFooter } from "@/features/generator/components/templates/invoice-totals-footer";
 import { AllocationNumberLine } from "@/features/generator/components/templates/allocation-number-line";
+import { previewFontFamily } from "@/features/generator/components/templates/preview-fonts";
 
 const labels = {
   en: {
@@ -69,7 +70,7 @@ export function CompactTemplate({ config, invoice }: TemplateRendererProps) {
     <div
       dir={dir}
       className="bg-white text-[12px] leading-snug text-gray-900"
-      style={{ fontFamily: lang === "he" ? "'Heebo', sans-serif" : "inherit" }}
+      style={{ fontFamily: previewFontFamily(config.fontId, lang) }}
     >
       <div
         className="flex items-start justify-between border-b pb-3"

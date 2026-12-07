@@ -20,8 +20,8 @@ import type { NextConfig } from "next";
  * - `connect-src` is similarly `https:`/`wss:` to let vendor beacons
  *   (analytics, session replay) fire without maintenance.
  * - `form-action` keeps the server in control: only same-origin POSTs,
- *   Google sign-in, Claude's connector callback, and Claude Code's loopback
- *   callback are allowed. Browsers also check this directive against
+ *   Google sign-in, the Claude and ChatGPT connector callbacks, and Claude
+ *   Code's loopback callback are allowed. Browsers also check this directive against
  *   redirects that follow a form POST, so Allow cannot return to those
  *   hosts without them. The loopback sources use any port.
  */
@@ -30,7 +30,7 @@ const CSP = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
-  "form-action 'self' https://accounts.google.com https://claude.ai http://127.0.0.1:* http://localhost:* http://127.0.0.1 http://localhost",
+  "form-action 'self' https://accounts.google.com https://claude.ai https://chatgpt.com http://127.0.0.1:* http://localhost:* http://127.0.0.1 http://localhost",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
   "style-src 'self' 'unsafe-inline' https:",

@@ -3,10 +3,10 @@ import { Text, View } from "react-native";
 import { strings } from "@/constants/copy";
 import { useSession } from "@/hooks/use-session";
 import { ApiProblem, apiJson, idempotencyKey } from "@/utils/api";
-import { ActionButton } from "@/components/action-button";
 import { TextField } from "@/components/text-field";
 import { SectionCard } from "@/components/section-card";
-import { usePalette } from "@/theme";
+import { PrimaryButton, SecondaryButton } from "@/components/ui";
+import { color, font, radius } from "@/theme";
 
 /**
  * "Send by email" card for an issued document. Handles the SHAAM gate:
@@ -24,7 +24,6 @@ export function SendEmailCard({
 }) {
   const { session } = useSession();
   const t = strings(session?.user.locale ?? "en");
-  const colors = usePalette();
   const [recipient, setRecipient] = useState(defaultRecipient);
   const [sendPending, setSendPending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -78,41 +77,46 @@ export function SendEmailCard({
         keyboardType="email-address"
       />
       {error ? (
-        <Text selectable style={{ color: colors.destructive }}>
+        <Text selectable style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.danger }}>
           {error}
         </Text>
       ) : null}
       {sent ? (
-        <Text style={{ color: colors.income, fontWeight: "700" }}>{t.emailSent} ✓</Text>
+        <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: color.success }}>{t.emailSent}</Text>
       ) : queued ? (
-        <Text style={{ color: colors.income, fontWeight: "700" }}>{t.queuedOk} ✓</Text>
+        <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: color.success }}>{t.queuedOk}</Text>
       ) : shaamGated ? (
         <View
           style={{
-            backgroundColor: colors.warningSoft,
-            borderRadius: 14,
+            backgroundColor: color.warnBg,
+            borderRadius: radius.tile,
             borderCurve: "continuous",
             padding: 14,
             gap: 10,
           }}
         >
-          <Text style={{ color: colors.warning, fontSize: 15, fontWeight: "700" }}>{t.shaamGateTitle}</Text>
-          <Text style={{ color: colors.warning, fontSize: 13, lineHeight: 19 }}>{t.shaamGateBody}</Text>
-          <ActionButton
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.warnChip }}>
+            {t.shaamGateTitle}
+          </Text>
+          <Text style={{ fontFamily: font.body, fontSize: 13, color: color.warnChip, lineHeight: 19 }}>
+            {t.shaamGateBody}
+          </Text>
+          <PrimaryButton
+            height={48}
             label={sendPending ? t.loading : t.queueSend}
             disabled={sendPending}
             onPress={() => void sendEmail("queue")}
           />
-          <ActionButton
-            variant="secondary"
+          <SecondaryButton
+            height={48}
             label={sendPending ? t.loading : t.sendAnyway}
             disabled={sendPending}
             onPress={() => void sendEmail("force")}
           />
         </View>
       ) : (
-        <ActionButton
-          variant="secondary"
+        <SecondaryButton
+          height={48}
           label={sendPending ? t.loading : t.sendByEmail}
           disabled={sendPending || !recipient.trim()}
           onPress={() => void sendEmail()}

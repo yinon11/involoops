@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   KeyRound,
@@ -9,6 +10,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DevsSidebar } from "./_components/sidebar";
+import { McpDemo } from "./_components/mcp-demo";
+import { demoAssistants } from "@/app/[locale]/_landing/demo-catalog";
+import { landingCopy } from "@/app/[locale]/_landing/copy";
 import { CodeBlock } from "./_components/code-block";
 import { EndpointLink } from "./_components/endpoint-link";
 import { buildMetadata } from "@/lib/seo/metadata";
@@ -132,8 +136,10 @@ export default function DevelopersPage() {
           <P>
             Generate an API key in{" "}
             <DocLink href="/settings/api-keys">Settings → API keys</DocLink>.
-            Pick <Strong>Test</Strong> mode for development; switch to{" "}
-            <Strong>Live</Strong> when you&apos;re ready to issue real invoices.
+            A <Strong>Test</Strong> key is enough for steps 1 and 2; steps 3–5
+            issue, email and credit a real document, so they need a{" "}
+            <Strong>Live</Strong> key. Test keys work on your real account
+            data — see <DocLink href="#auth">Authentication</DocLink>.
           </P>
 
           <Step
@@ -272,12 +278,18 @@ export default function DevelopersPage() {
           </P>
           <UL>
             <li>
-              <Code>inv_live_…</Code> — production. Mutates real records, sends
-              real email, calls SHAAM live.
+              <Code>inv_live_…</Code> — full access within its scopes. Mutates
+              real records, sends real email, calls SHAAM live.
             </li>
             <li>
-              <Code>inv_test_…</Code> — sandbox. Side effects are skipped or
-              mocked.
+              <Code>inv_test_…</Code> — for building an integration safely.
+              It reads and writes the <Strong>same real records</Strong> as a
+              live key (there is no separate sandbox data), but it can never
+              take an irreversible step: issuing, sending, voiding, crediting
+              or marking a document paid, and requesting a buyer&apos;s
+              reverse-charge consent, are refused with{" "}
+              <Code>403 live_mode_required</Code>. Reads, customers, drafts,
+              templates and uploads work normally.
             </li>
           </UL>
           <P>
@@ -308,19 +320,97 @@ export default function DevelopersPage() {
             either way.
           </P>
           <P>
-            <Strong>Sign in (OAuth).</Strong> In Claude and other MCP clients,
-            add that URL and sign in with your InvoLoops account when the
-            client asks. You approve the requested scopes on a consent screen.
-            This is the path for Claude on the web, Claude Desktop, and Claude
-            Code. No API key goes in the client config.
+            These are the same demos as the home page. Pick Claude or ChatGPT,
+            and English or Hebrew. Each one has two parts: connect once, then
+            issue an invoice.
           </P>
+          <McpDemo
+            cuts={{
+              en: {
+                play: landingCopy.en.demo.play,
+                close: landingCopy.en.demo.close,
+                chooseAi: landingCopy.en.demo.chooseAi,
+                assistants: demoAssistants("en"),
+              },
+              he: {
+                play: landingCopy.he.demo.play,
+                close: landingCopy.he.demo.close,
+                chooseAi: landingCopy.he.demo.chooseAi,
+                assistants: demoAssistants("he"),
+              },
+            }}
+          />
           <P>
-            <Strong>API key.</Strong> A custom connector or{" "}
-            <Code>mcp.json</Code> can still send{" "}
-            <Code>Authorization: Bearer &lt;api-key&gt;</Code>. The value is
-            the word <Code>Bearer</Code>, one space, and the key (
-            <Code>inv_live_…</Code> or <Code>inv_test_…</Code>), once. Create
-            the key under{" "}
+            <Strong>Sign in (OAuth).</Strong> In Claude, add that URL and sign
+            in with your InvoLoops account. You approve the requested scopes
+            on a consent screen. No API key goes in that config. Claude Code
+            uses the same URL and opens a browser on its own.
+          </P>
+          <Step n={1} title="Open Customize, then Connectors.">
+            <P>
+              If InvoLoops is already in the list, click <Strong>Connect</Strong>.
+            </P>
+            <Figure
+              src="/guide/mcp-claude/01-connectors.png"
+              alt="Claude Customize, Connectors tab, with InvoLoops at the bottom and a Connect button."
+              caption="Customize → Connectors. InvoLoops may already be listed."
+              width={2560}
+              height={1600}
+            />
+          </Step>
+          <Step n={2} title="Otherwise, add a custom connector.">
+            <P>
+              Click <Strong>Add</Strong>, then <Strong>Add custom connector</Strong>.
+            </P>
+            <Figure
+              src="/guide/mcp-claude/02-add-custom.png"
+              alt="The Add menu open on Add custom connector."
+              caption="Add → Add custom connector."
+              width={2560}
+              height={1600}
+            />
+          </Step>
+          <Step n={3} title="Name it and paste the address.">
+            <P>
+              Name: InvoLoops. Address:{" "}
+              <Code>https://involoops.com/api/mcp</Code>. Click{" "}
+              <Strong>Continue</Strong>.
+            </P>
+            <Figure
+              src="/guide/mcp-claude/03-url.png"
+              alt="Add custom connector dialog with the name Involoops and the URL https://involoops.com/api/mcp."
+              caption="Name and the MCP address."
+              width={2560}
+              height={1600}
+            />
+          </Step>
+          <Step n={4} title="Sign in now. Do not add a header.">
+            <P>
+              Leave <Strong>Sign in now</Strong> selected. Leave{" "}
+              <Strong>Register automatically</Strong> selected. Do not add a
+              request header. Click <Strong>Add</Strong>.
+            </P>
+            <Figure
+              src="/guide/mcp-claude/04-sign-in.png"
+              alt="Authentication set to Sign in now, OAuth client set to Register automatically, and no request headers."
+              caption="Sign in now, and register the OAuth client automatically."
+              width={2560}
+              height={1600}
+            />
+          </Step>
+          <Step n={5} title="Sign in and allow the scopes.">
+            <P>
+              Claude opens the browser. Sign in with your InvoLoops account,
+              then allow the requested scopes on the consent screen.
+            </P>
+          </Step>
+          <P>
+            <Strong>API key.</Strong> On that same screen,{" "}
+            <Strong>No sign-in</Strong> is the API-key path. Add one header:
+            name <Code>Authorization</Code>, value the word <Code>Bearer</Code>
+            , one space, and the key (<Code>inv_live_…</Code> or{" "}
+            <Code>inv_test_…</Code>), once. A <Code>mcp.json</Code> file uses
+            the same header. Create the key under{" "}
             <DocLink href="/settings/api-keys">Settings → API keys</DocLink>{" "}
             with the scopes those tools need. A read-only key can connect;
             each tool still refuses a call whose scope is missing.
@@ -721,6 +811,34 @@ function UL({ children }: { children: React.ReactNode }) {
     <ul className="list-disc space-y-1.5 pl-5 text-[15px] marker:text-slate-400">
       {children}
     </ul>
+  );
+}
+
+function Figure({
+  src,
+  alt,
+  caption,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
+}) {
+  return (
+    <figure className="my-3">
+      <Image
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        className="h-auto w-full rounded-lg border border-slate-200"
+        style={{ width: "100%", height: "auto" }}
+      />
+      <figcaption className="mt-2 text-sm text-slate-500">{caption}</figcaption>
+    </figure>
   );
 }
 

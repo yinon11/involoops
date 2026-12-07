@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const LAST_UPDATED = "October 5, 2026";
+const LAST_UPDATED = "November 5, 2026";
 
 export default async function PrivacyPage() {
   const locale = await getLocale();
@@ -230,7 +230,42 @@ export default async function PrivacyPage() {
         with that partner, as a record of your consent.
       </p>
 
-      <h3>2.11 Is Providing This Information Required?</h3>
+      <h3>2.11 In-App Help Assistant</h3>
+      <p>
+        The Service includes an optional voice and chat assistant that
+        explains how to use it, shows you where things are on the screen and,
+        when you ask, looks up or changes data in your account. It runs only
+        when you start a conversation with it. When you use it, we process:
+      </p>
+      <ul>
+        <li>
+          What you say or type to it: your voice (for voice conversations)
+          and the text of the conversation
+        </li>
+        <li>
+          The screen you are on and its headings, so it can guide you there
+        </li>
+        <li>
+          Account data it reads when you ask a question that needs it, for
+          example a list of customers, a document&rsquo;s details or your
+          income for a period. It reads only the data your own access in the
+          account allows, and only for the question you asked
+        </li>
+        <li>
+          Changes you ask it to make (such as creating a customer, or
+          creating, issuing or emailing a document) and whether you approved
+          them
+        </li>
+      </ul>
+      <p>
+        The assistant never makes a change on its own. Before anything in
+        your account is created, changed, issued or sent, the Service shows
+        you exactly what will happen, and nothing happens unless you click to
+        approve it. You can use every part of the Service without the
+        assistant.
+      </p>
+
+      <h3>2.12 Is Providing This Information Required?</h3>
       <p>
         No law requires you to give us personal data. Without account
         information we cannot open an account, and without the details a tax
@@ -252,6 +287,11 @@ export default async function PrivacyPage() {
           using text parsing and AI-based vision models (see Section 5)
         </li>
         <li>To detect duplicate uploads via file hashing</li>
+        <li>
+          To run the in-app help assistant when you use it, including
+          answering questions about your own account data and carrying out
+          changes you approve (see Section 2.11)
+        </li>
         <li>To maintain audit trails for accounting and compliance</li>
         <li>To secure the Service, prevent abuse, and troubleshoot issues</li>
         <li>
@@ -308,6 +348,16 @@ export default async function PrivacyPage() {
         by us or the provider to train public models. No decisions with legal
         or similarly significant effects are made about you based solely on
         automated processing.
+      </p>
+      <p>
+        The in-app help assistant (Section 2.11) runs on TalkToPC, a voice
+        and chat agent platform operated by TTP GO LTD. To understand you and
+        answer, it sends the conversation, and any account data it read for
+        your question, to an AI language model: currently Anthropic, PBC
+        (Claude), with Google (Gemini) used only if Anthropic is unavailable.
+        Voice conversations also use speech-recognition and speech-synthesis
+        providers, including ElevenLabs. The assistant does not decide
+        anything about you; every change it proposes waits for your click.
       </p>
       <p>
         AI extraction is currently provided by Anthropic, PBC (Claude), San
@@ -404,6 +454,13 @@ export default async function PrivacyPage() {
           document processing, bound by a Data Processing Agreement or
           equivalent contractual safeguards.
         </li>
+        <li>
+          <strong>Help assistant providers</strong>, only when you use the
+          in-app assistant: the AI language model providers (Anthropic, and
+          Google as a fallback) and the speech providers (including
+          ElevenLabs) described in Section 5, which receive the conversation
+          and the account data the assistant read for your question.
+        </li>
       </ul>
 
       <h2>8. Data Retention</h2>
@@ -427,6 +484,14 @@ export default async function PrivacyPage() {
       <p>
         Audit logs are retained for as long as your account is active plus 7
         years, to comply with accounting record-keeping requirements.
+      </p>
+      <p>
+        Help assistant voice recordings are deleted within 30 days.
+        Conversation transcripts, including account data the assistant read
+        during the conversation, are kept for up to one year, so that we can
+        investigate problems and improve the assistant, and are then deleted.
+        Changes made through the assistant are part of your account and its
+        audit log, and follow the rules above.
       </p>
       <p>
         Records of sponsored offers shown, hidden and confirmed, including the

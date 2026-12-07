@@ -14,7 +14,10 @@ import type {
   PdfSignatureStamp,
   PdfCreditNoteBanner,
 } from "@/lib/pdf/render-invoice-html";
-import { displayDocumentNumber } from "@/lib/documents/display-number";
+import {
+  displayDocumentNumber,
+  INVOICE_PDF_KIND_HEADER,
+} from "@/lib/documents/display-number";
 import { uploadFile } from "@/lib/storage";
 import { appendAuditEntry } from "@/lib/audit/append";
 import { getBusinessEntityForUserOrNull } from "@/lib/rbac/current-business-entity";
@@ -86,13 +89,7 @@ export async function GET(req: NextRequest) {
       ownerUserId: invoice.userId,
     });
     if (handed.ok) {
-      return new NextResponse(new Uint8Array(handed.buffer), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="invoice-${printedNumber}.pdf"`,
-        },
-      });
+      return pdfFileResponse(handed.buffer, printedNumber, handed.kind);
     }
     if (handed.reason === "missing_copy") {
       renderAsCopy = true;
@@ -289,11 +286,21 @@ export async function GET(req: NextRequest) {
     },
   });
 
+  const kind = isDraft ? "draft" : renderAsCopy || isVoided ? "copy" : "original";
+  return pdfFileResponse(buffer, printedNumber, kind);
+}
+
+function pdfFileResponse(
+  buffer: Buffer,
+  printedNumber: string,
+  kind: "original" | "copy" | "draft",
+) {
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="invoice-${printedNumber}.pdf"`,
+      [INVOICE_PDF_KIND_HEADER]: kind,
     },
   });
 }

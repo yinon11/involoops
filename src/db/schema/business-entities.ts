@@ -93,6 +93,14 @@ export const businessEntities = pgTable(
     attachWithholdingCertificate: boolean("attach_withholding_certificate")
       .notNull()
       .default(false),
+    /**
+     * When on, every email of an issued invoice also goes to the account
+     * owner's login address, as BCC, with the same PDF. The customer does
+     * not see that address.
+     */
+    bccAccountOnInvoiceEmail: boolean("bcc_account_on_invoice_email")
+      .notNull()
+      .default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

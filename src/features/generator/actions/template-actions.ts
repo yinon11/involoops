@@ -6,6 +6,10 @@ import { auth } from "@/auth";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import type { TemplateDesignId } from "@/types/template";
+import {
+  isDocumentFontId,
+  type DocumentFontId,
+} from "@/lib/templates/document-fonts";
 
 async function requireUserId(): Promise<string> {
   const session = await auth();
@@ -56,6 +60,7 @@ export async function getTemplateById(id: string) {
 export type TemplateInput = {
   name?: string;
   designId?: TemplateDesignId;
+  fontId?: DocumentFontId;
   accentColor?: string;
   logoUrl?: string | null;
   businessPhone?: string;
@@ -77,6 +82,24 @@ export type TemplateInput = {
 
 export async function upsertTemplate(data: TemplateInput, id?: string) {
   const userId = await requireUserId();
+
+  // The renderer interpolates the accent into `style` attributes, so the
+  // column is validated as hex on the way in. Refusing here rather than
+  // coercing silently: a colour the user typed and
+  // that then renders as something else is worse than an error. The
+  // renderers coerce as well — rows predate this check.
+  if (
+    data.accentColor !== undefined &&
+    !/^#[0-9a-fA-F]{6}$/.test(data.accentColor.trim())
+  ) {
+    throw new Error(
+      `Accent colour must be a hex value such as #6366f1 (got ${data.accentColor}).`,
+    );
+  }
+
+  if (data.fontId !== undefined && !isDocumentFontId(data.fontId)) {
+    throw new Error(`Unknown font: ${String(data.fontId)}`);
+  }
 
   if (id) {
     const [row] = await db

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RAISE_LIMIT_CONTACT_EMAIL } from "@/lib/outbound/daily-limit-contact";
 import type { Metadata } from "next";
 import {
   ArrowLeftRight,
@@ -21,6 +22,7 @@ import {
   Mail,
   MessageSquare,
   Palette,
+  Play,
   Plug,
   Scale,
   User,
@@ -33,12 +35,16 @@ import { localePath } from "@/lib/seo/metadata";
 import { landingCopy, type LandingCopy } from "./_landing/copy";
 import {
   ChatMockup,
-  HeroMockup,
+  LoopMockup,
   ProfitMockup,
+  PromptHeroMockup,
   SearchMockup,
   StudioMockup,
   VendorSpendMockup,
 } from "./_landing/mockups";
+import { DemoCards, DemoDialog, DemoTrigger } from "./_landing/demo-videos";
+import { demoAssistants } from "./_landing/demo-catalog";
+import { AiLogo } from "./_landing/ai-logos";
 import "@/components/teaser/teaser-aurora.css";
 
 const siteUrl =
@@ -258,6 +264,7 @@ const container = "mx-auto max-w-6xl px-4 sm:px-6 lg:px-10";
 export default async function HomePage() {
   const [dict, locale] = await Promise.all([getDictionary(), getLocale()]);
   const t = landingCopy[locale];
+  const assistants = demoAssistants(locale);
   const insightMockups = {
     vendors: <VendorSpendMockup t={t} />,
     search: <SearchMockup t={t} />,
@@ -298,23 +305,23 @@ export default async function HomePage() {
             className={`${container} relative grid gap-12 py-16 sm:py-20 lg:grid-cols-12 lg:items-center lg:gap-14 lg:py-24`}
           >
             <div className="lg:col-span-6">
-              <p
-                data-highlight="hero-badge"
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3.5 py-1.5 text-sm font-semibold text-emerald-200"
-              >
-                <BadgeCheck className="h-4 w-4" aria-hidden="true" />
-                {t.ita.badge}
-              </p>
               <h1
                 id="hero-heading"
                 data-highlight="hero-title"
-                className="mt-6 text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl"
+                className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl"
               >
                 <span className="block">{t.hero.titleLead}</span>
                 <span className="mt-1 block bg-clip-text text-transparent" style={gradientText}>
                   {t.hero.titleAccent}
                 </span>
               </h1>
+              <p
+                data-highlight="hero-badge"
+                className="mt-5 flex w-fit items-center gap-2 text-lg font-bold text-emerald-300 sm:text-xl"
+              >
+                <BadgeCheck className="h-6 w-6 flex-shrink-0" aria-hidden="true" />
+                {t.ita.badge}
+              </p>
               <p
                 data-highlight="hero-subtitle"
                 className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg"
@@ -329,12 +336,18 @@ export default async function HomePage() {
                   {t.hero.primaryCta}
                   <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 </Link>
-                <a
-                  href="#how"
-                  className="inline-flex h-12 items-center justify-center rounded-lg border border-white/30 px-7 text-sm font-semibold text-white transition hover:bg-white/10"
+                <DemoTrigger
+                  index={0}
+                  className="inline-flex h-12 items-center justify-center gap-2.5 rounded-lg border border-white/30 px-6 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15">
+                    <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                  </span>
                   {t.hero.secondaryCta}
-                </a>
+                  <span className="font-medium text-white/65" dir="ltr">
+                    {t.demo.assistants[0].duration}
+                  </span>
+                </DemoTrigger>
               </div>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70">
                 {t.hero.micro.map((item) => (
@@ -344,9 +357,18 @@ export default async function HomePage() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/70">
+                {t.hero.worksWith}
+                {t.demo.assistants.map((assistant) => (
+                  <span key={assistant.id} className="inline-flex items-center gap-1.5 font-semibold text-white">
+                    <AiLogo id={assistant.id} className="h-5 w-5" />
+                    {assistant.name}
+                  </span>
+                ))}
+              </p>
             </div>
             <div data-highlight="hero-preview" className="lg:col-span-6">
-              <HeroMockup t={t} />
+              <PromptHeroMockup t={t} />
             </div>
           </div>
 
@@ -365,40 +387,63 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* Demo video ---------------------------------------------------- */}
+        <section
+          id="demo"
+          aria-labelledby="demo-heading"
+          data-highlight="demo"
+          className="scroll-mt-20 border-b border-border bg-gradient-to-b from-violet-50/70 to-background py-20 sm:py-24"
+        >
+          <div className={container}>
+            <SectionHeading
+              id="demo-heading"
+              eyebrow={t.demo.eyebrow}
+              title={t.demo.title}
+              body={t.demo.body}
+              align="center"
+            />
+            <DemoCards assistants={assistants} playLabel={t.demo.play} chooseLabel={t.demo.chooseAi} />
+          </div>
+        </section>
+
         {/* The loop: money in + money out = profit ---------------------- */}
         <section
           id="how"
           aria-labelledby="loop-heading"
-          className={`${container} scroll-mt-20 py-20 sm:py-24`}
+          className={`${container} scroll-mt-20 overflow-x-clip py-20 sm:py-24`}
         >
-          <SectionHeading
-            id="loop-heading"
-            title={t.loop.title}
-            body={t.loop.subtitle}
-            align="center"
-          />
-          <ol className="mt-12 grid gap-4 md:grid-cols-3">
-            {t.loop.items.map((item, idx) => (
-              <li
-                key={item.tag}
-                className="relative rounded-2xl border border-border bg-card p-6 shadow-sm"
-              >
-                <span
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white"
-                  style={{ background: [PALETTE.b, PALETTE.a, PALETTE.c][idx] }}
-                >
-                  {["+", "−", "="][idx]}
-                </span>
-                <h3 className="mt-4 text-xl font-semibold text-foreground">{item.tag}</h3>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {item.product}
-                </p>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  {item.body}
-                </p>
-              </li>
-            ))}
-          </ol>
+          <div className="grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-14">
+            <div>
+              <SectionHeading id="loop-heading" title={t.loop.title} body={t.loop.subtitle} />
+              <ol className="mt-10 grid gap-4">
+                {t.loop.items.map((item, idx) => (
+                  <li
+                    key={item.tag}
+                    className="flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm"
+                  >
+                    <span
+                      className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                      style={{ background: [PALETTE.b, PALETTE.a, PALETTE.c][idx] }}
+                    >
+                      {["+", "−", "="][idx]}
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-semibold text-foreground">
+                        {item.tag}{" "}
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          · {item.product}
+                        </span>
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {item.body}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <LoopMockup t={t} />
+          </div>
         </section>
 
         {/* Studio -------------------------------------------------------- */}
@@ -533,7 +578,6 @@ export default async function HomePage() {
                 id="ai-heading"
                 eyebrow={t.ai.eyebrow}
                 title={t.ai.title}
-                body={t.ai.body}
                 onDark
               />
               <ol className="mt-8 space-y-4">
@@ -621,7 +665,18 @@ export default async function HomePage() {
               body={t.pricing.subtitle}
               align="center"
             />
-            <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            <div className="mx-auto mt-10 max-w-5xl rounded-2xl border border-border bg-card p-6 sm:p-8">
+              <h3 className="text-lg font-semibold text-foreground">{t.pricing.explainer.title}</h3>
+              <dl className="mt-4 grid gap-6 md:grid-cols-3">
+                {t.pricing.explainer.items.map((item) => (
+                  <div key={item.tag}>
+                    <dt className="text-sm font-semibold text-teal-700">{item.tag}</dt>
+                    <dd className="mt-1 text-sm text-muted-foreground">{item.body}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="mt-8 grid gap-6 lg:grid-cols-3">
               {[
                 { plan: t.pricing.studio, featured: true },
                 { plan: t.pricing.byok, featured: false },
@@ -647,8 +702,11 @@ export default async function HomePage() {
                     } ${featured ? "text-teal-700" : "text-foreground"}`}
                   >
                     {plan.price}
+                    {"notNeeded" in plan && <span aria-hidden="true">*</span>}
                   </p>
-                  <p className="mt-2 text-sm text-muted-foreground">{plan.note}</p>
+                  {"note" in plan && (
+                    <p className="mt-2 text-sm text-muted-foreground">{plan.note}</p>
+                  )}
                   <ul className="mt-6 flex-1 space-y-3">
                     {plan.bullets.map((bullet) => (
                       <li key={bullet} className="flex items-start gap-2.5 text-sm text-foreground">
@@ -660,6 +718,12 @@ export default async function HomePage() {
                       </li>
                     ))}
                   </ul>
+                  {/* The list grows to fill the card, so these notes line up across cards. */}
+                  {"notNeeded" in plan && (
+                    <p className="mt-6 border-t border-border pt-3 text-xs font-medium text-muted-foreground">
+                      * {plan.notNeeded}
+                    </p>
+                  )}
                   <Link
                     href="/register"
                     className={`mt-8 inline-flex h-12 items-center justify-center rounded-lg px-6 text-sm font-semibold shadow-sm transition ${
@@ -674,6 +738,40 @@ export default async function HomePage() {
               ))}
             </div>
             <p className="mt-6 text-center text-sm text-muted-foreground">{t.pricing.footnote}</p>
+            <div className="mx-auto mt-12 max-w-3xl rounded-2xl border border-border bg-card p-6 sm:p-8">
+              <h3 className="text-lg font-semibold text-foreground">{t.pricing.limits.title}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{t.pricing.limits.body}</p>
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full text-start text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      {t.pricing.limits.headers.map((h) => (
+                        <th key={h} scope="col" className="py-2 pe-4 text-start font-medium">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.pricing.limits.rows.map(([level, when, perDay]) => (
+                      <tr key={level} className="border-b border-border last:border-0">
+                        <th scope="row" className="py-3 pe-4 text-start font-semibold text-foreground">
+                          {level}
+                        </th>
+                        <td className="py-3 pe-4 text-muted-foreground">{when}</td>
+                        <td className="py-3 font-semibold text-teal-700">{perDay}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <a
+                href={`mailto:${RAISE_LIMIT_CONTACT_EMAIL}`}
+                className="mt-6 inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background px-5 text-sm font-semibold text-foreground shadow-sm transition hover:bg-secondary"
+              >
+                {t.pricing.limits.cta}
+              </a>
+            </div>
           </div>
         </section>
 
@@ -782,6 +880,7 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
+        <DemoDialog assistants={assistants} closeLabel={t.demo.close} chooseLabel={t.demo.chooseAi} />
       </main>
     </div>
   );

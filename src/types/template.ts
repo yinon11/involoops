@@ -1,4 +1,5 @@
 import type { DocumentType } from "@/lib/documents/types";
+import type { DocumentFontId } from "@/lib/templates/document-fonts";
 import type { BankTransferDetails } from "@/lib/documents/bank-details";
 import type { PaymentEntry } from "@/lib/documents/payments";
 import type { ForeignExchangeDisplay } from "@/lib/outbound/foreign-exchange-display";
@@ -17,8 +18,9 @@ import type { ForeignExchangeDisplay } from "@/lib/outbound/foreign-exchange-dis
  *   4. Provide an English + Hebrew label below.
  *
  * Stored in `invoice_templates.design_id` (TEXT). Existing rows always
- * carry one of these ids; `coerceDesignId` falls back to "classic"
- * for unknown values to keep older / hand-edited rows safe.
+ * carry one of these ids; `coerceDesignId` falls back to
+ * `DEFAULT_TEMPLATE_DESIGN_ID` for unknown values to keep older /
+ * hand-edited rows safe.
  */
 export const TEMPLATE_DESIGN_IDS = [
   "classic",
@@ -29,6 +31,23 @@ export const TEMPLATE_DESIGN_IDS = [
 ] as const;
 
 export type TemplateDesignId = (typeof TEMPLATE_DESIGN_IDS)[number];
+
+/**
+ * The design a tenant gets before they pick one: the `design_id` column
+ * default, the fallback when no `invoice_templates` row exists yet, and
+ * the coercion target for an unknown value.
+ *
+ * Was "classic" until we compared the two side by side. Classic stacks
+ * everything in one column under a rule — the issuer block, the heading
+ * and the document meta all read as the same weight, and with no logo
+ * the sheet opens on a bare line of text. Modern is the same information
+ * in the structure people expect from an invoice: accent bar, issuer and
+ * logo on one side with the document type and number on the other, then
+ * `מאת` / `לכבוד` as two balanced cards, dates as their own chips, and a
+ * bordered item table. Classic is still available — this only changes
+ * what you get before choosing.
+ */
+export const DEFAULT_TEMPLATE_DESIGN_ID: TemplateDesignId = "modern";
 
 export const TEMPLATE_DESIGN_LABELS: Record<
   TemplateDesignId,
@@ -85,15 +104,18 @@ export function isTemplateDesignId(value: unknown): value is TemplateDesignId {
 
 /**
  * Coerce any string (typically `invoice_templates.design_id`) to a
- * known design id, defaulting to `classic` for nullish or unknown
- * values. Use this at the boundary where you read the column.
+ * known design id, defaulting to `DEFAULT_TEMPLATE_DESIGN_ID` for
+ * nullish or unknown values. Use this at the boundary where you read
+ * the column.
  */
 export function coerceDesignId(value: unknown): TemplateDesignId {
-  return isTemplateDesignId(value) ? value : "classic";
+  return isTemplateDesignId(value) ? value : DEFAULT_TEMPLATE_DESIGN_ID;
 }
 
 export interface TemplateConfig {
   designId: TemplateDesignId;
+  /** Printed typeface; absent means Heebo. See `@/lib/templates/document-fonts`. */
+  fontId?: DocumentFontId;
   accentColor: string;
   logoUrl?: string | null;
   businessName?: string;

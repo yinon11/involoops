@@ -1,0 +1,21 @@
+-- Move the default look of a template a tenant has not customised yet:
+-- "modern" instead of "classic", turquoise instead of indigo.
+--
+-- Classic stacks the issuer block, the heading and the document meta in a
+-- single column under a rule, so every line reads at the same weight and a
+-- tenant who has not uploaded a logo opens on a bare line of text. Modern
+-- carries the same fields in the structure an invoice is expected to have:
+-- accent bar, issuer + logo opposite the document type and number, `מאת` /
+-- `לכבוד` as two balanced cards, dates as chips, bordered item table.
+--
+-- The accent follows the placeholder mark the template designer previews
+-- (public/brand/templates/default-invoice-logo.png) so the two agree out of
+-- the box — see src/lib/templates/default-logo.ts.
+--
+-- Only the column defaults move. Existing rows keep the design and colour
+-- they hold — including the ones holding "classic" or "#6366f1", which may
+-- well have been chosen on purpose — so nobody already issuing sees a
+-- change.
+ALTER TABLE "invoice_templates" ALTER COLUMN "design_id" SET DEFAULT 'modern';
+--> statement-breakpoint
+ALTER TABLE "invoice_templates" ALTER COLUMN "accent_color" SET DEFAULT '#3da698';

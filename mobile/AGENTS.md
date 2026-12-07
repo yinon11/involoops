@@ -29,13 +29,14 @@ Run lint and typecheck before declaring any task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
-## Building with EAS
+## Building
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Read `README.md` in this directory before any build. The project already exists: `@ttp-go/involoops`, id `e11deda7-ffae-4405-a52f-061be40ed368`. The installable Android app is a local build. From the invoices repository root, run `./mobile_deploy.sh`. That script runs `npx eas-cli@latest build -p android --profile preview --local` from this directory.
+
+Run that command only from this directory. Do not run `eas init`, `eas project:init`, or `eas project:new`, and do not run EAS from the invoices repository root — that creates a second project. `eas update` does not ship this app. Every release is a new local build.
 
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- After adding a library with native code, ship a new local build (`./mobile_deploy.sh` from the repository root).
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md

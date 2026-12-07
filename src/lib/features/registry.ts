@@ -27,6 +27,22 @@ export const FEATURES = {
    * requires a registered business entity plus the usual RBAC caps.
    */
   INVOICE_GENERATOR: "invoice_generator",
+  /**
+   * Send email from outside Israel. No plan includes it: an admin grants it to
+   * one account at a time (Admin > Users). Administrators always have it.
+   */
+  EMAIL_OUTSIDE_ISRAEL: "email_outside_israel",
+  /**
+   * Issue more than the account-wide daily document limit
+   * (`src/lib/outbound/customer-daily-limit.ts`). No plan includes it: an
+   * admin grants it to one account at a time (Admin > Users) after the
+   * business asks. Administrators always have it.
+   */
+  HIGH_VOLUME_ISSUING: "high_volume_issuing",
+  /** Daily document limit of 100, granted on request (Admin > Users). */
+  ISSUING_TRUSTED: "issuing_trusted",
+  /** Daily document limit of 300, granted on request (Admin > Users). */
+  ISSUING_VERIFIED: "issuing_verified",
 } as const;
 
 export type Feature = (typeof FEATURES)[keyof typeof FEATURES];

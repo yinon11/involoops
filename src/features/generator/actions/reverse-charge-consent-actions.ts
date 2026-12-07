@@ -8,6 +8,7 @@ import {
   type ConsentSnapshot,
 } from "@/lib/outbound/reverse-charge-consent";
 import { sendReverseChargeConsentEmail } from "@/lib/email/reverse-charge-consent";
+import { guardUserEmailSend } from "@/lib/email/send-guard";
 import {
   removeReverseChargeOp,
   switchOnReverseChargeOp,
@@ -65,14 +66,22 @@ export async function requestReverseChargeConsent(params: {
   const link = `${appOrigin()}/consent/${encodeURIComponent(created.rawToken)}?lang=${locale}`;
   const snapshot: ConsentSnapshot = created.snapshot;
 
-  const sent = await sendReverseChargeConsentEmail({
-    to: created.recipientEmail,
-    token: created.rawToken,
-    sellerName: snapshot.seller.name,
-    amount: `${snapshot.subtotal} ${snapshot.currency}`,
-    expiresAt: created.expiresAt,
-    locale,
+  // A refused send still returns the link, so it can be shared by hand.
+  const allowed = await guardUserEmailSend({
+    userId,
+    documentId: null,
+    userText: [snapshot.seller.name],
   });
+  const sent = allowed.ok
+    ? await sendReverseChargeConsentEmail({
+        to: created.recipientEmail,
+        token: created.rawToken,
+        sellerName: snapshot.seller.name,
+        amount: `${snapshot.subtotal} ${snapshot.currency}`,
+        expiresAt: created.expiresAt,
+        locale,
+      })
+    : allowed;
 
   revalidatePath(`/outbound/${params.documentId}`);
   return {

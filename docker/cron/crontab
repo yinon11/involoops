@@ -16,6 +16,14 @@
 # --- queue drains: every minute ---------------------------------------
 * * * * *    /app/scripts/cron-post.sh webhook-deliveries      > /proc/1/fd/1 2>&1
 * * * * *    /app/scripts/cron-post.sh extract-uploads         > /proc/1/fd/1 2>&1
+# Bulk customer imports whose after() worker was lost, plus the 7-day purge
+# of import files.
+* * * * *    /app/scripts/cron-post.sh customer-imports        > /proc/1/fd/1 2>&1
+# Payments owed a tax document (the webhook's after() was lost, or an
+# issuance failed and its backoff passed), plus abandoned checkouts. The
+# webhook issues on its own; this is the safety net, so five minutes is the
+# longest a paid client waits when the instant path fails.
+*/5 * * * *  /app/scripts/cron-post.sh payment-reconcile       > /proc/1/fd/1 2>&1
 
 # --- ITA reconciliation ------------------------------------------------
 */15 * * * * /app/scripts/cron-post.sh shaam-retry-pending     > /proc/1/fd/1 2>&1
@@ -29,6 +37,14 @@
 # REMOVE THAT HOST LINE when this service goes live or funnels send twice.
 */15 * * * * /app/scripts/cron-post.sh funnel-emails           > /proc/1/fd/1 2>&1
 0 7 * * *    /app/scripts/cron-post.sh error-digest            > /proc/1/fd/1 2>&1
+
+# --- owner alerts ------------------------------------------------------
+# Accounts far outside normal usage in the last 24h -> Telegram + admin email,
+# once per account per day. Thresholds: src/lib/usage/anomalies.ts.
+10 * * * *   /app/scripts/cron-post.sh usage-anomalies         > /proc/1/fd/1 2>&1
+# Daily 24h usage digest vs the prior 7-day average -> admin email + Telegram.
+# Contents: src/lib/usage/daily-digest.ts.
+0 10 * * *   /app/scripts/cron-post.sh usage-digest            > /proc/1/fd/1 2>&1
 
 # --- housekeeping ------------------------------------------------------
 0 2 * * *    /app/scripts/cron-post.sh purge-scheduled-deletions > /proc/1/fd/1 2>&1

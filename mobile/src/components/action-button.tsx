@@ -1,8 +1,11 @@
+import { PrimaryButton, SecondaryButton } from "@/components/ui";
+import { color, font, radius, HIT } from "@/theme";
 import { Pressable, Text } from "react-native";
-import { brand, usePalette } from "@/theme";
 
-type Variant = "primary" | "secondary" | "danger";
-
+/**
+ * Kept for the outbound screens that still drive the old form layout.
+ * Primary and secondary now defer to the design-system buttons.
+ */
 export function ActionButton({
   label,
   onPress,
@@ -12,32 +15,31 @@ export function ActionButton({
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: Variant;
+  variant?: "primary" | "secondary" | "danger";
 }) {
-  const colors = usePalette();
-  const background =
-    variant === "primary" ? brand.violet : variant === "danger" ? "transparent" : colors.background;
-  const color = variant === "primary" ? brand.onViolet : variant === "danger" ? colors.destructive : colors.label;
-
+  if (variant === "primary") {
+    return <PrimaryButton label={label} onPress={onPress} disabled={disabled} height={52} />;
+  }
+  if (variant === "secondary") {
+    return <SecondaryButton label={label} onPress={onPress} disabled={disabled} height={52} />;
+  }
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 48,
-        paddingHorizontal: 16,
-        borderRadius: 12,
+        minHeight: HIT,
+        height: 52,
+        borderRadius: radius.button,
         borderCurve: "continuous",
-        borderWidth: variant === "secondary" ? 1 : 0,
-        borderColor: colors.separator,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: pressed && variant === "primary" ? brand.violetPressed : background,
-        opacity: disabled ? 0.5 : pressed && variant !== "primary" ? 0.7 : 1,
+        opacity: disabled ? 0.5 : pressed ? 0.6 : 1,
       })}
     >
-      <Text style={{ color, fontSize: 16, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 16, color: color.danger }}>{label}</Text>
     </Pressable>
   );
 }

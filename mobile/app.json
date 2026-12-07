@@ -21,13 +21,16 @@
     "android": {
       "package": "com.ttpgo.involoops",
       "adaptiveIcon": {
-        "backgroundColor": "#0F766E",
+        "backgroundColor": "#7C3AED",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -51,10 +54,22 @@
         {
           "photosPermission": "InvoLoops uses your photos so you can attach a supplier invoice you already saved."
         }
+      ],
+      "expo-web-browser",
+      "expo-font",
+      [
+        "react-native-document-scanner-plugin",
+        {
+          "cameraPermission": "InvoLoops uses the camera to photograph supplier invoices so they can be read and approved."
+        }
       ]
     ],
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "e11deda7-ffae-4405-a52f-061be40ed368"
+      }
+    },
+    "owner": "ttp-go"
   }
 }

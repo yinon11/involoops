@@ -6,10 +6,10 @@ import {
   QrCode,
   Search,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   Wrench,
 } from "lucide-react";
+import { AiLogo } from "./ai-logos";
 import type { LandingCopy } from "./copy";
 
 /**
@@ -19,6 +19,20 @@ import type { LandingCopy } from "./copy";
  * with the page direction (RTL / LTR), and never show a real account's data.
  * Every string comes from `copy.ts`; only chart heights are fixed here.
  */
+
+/** The chat header's app icon: the visitor's AI is either of the two. */
+function AiMarks() {
+  return (
+    <span className="flex items-center gap-1">
+      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-black">
+        <AiLogo id="chatgpt" className="h-3.5 w-3.5" />
+      </span>
+      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10">
+        <AiLogo id="claude" className="h-3.5 w-3.5" />
+      </span>
+    </span>
+  );
+}
 
 /** Income / expense pairs (thousands of ₪) behind the profit chart. */
 const PROFIT_SERIES = [
@@ -113,14 +127,14 @@ export function ProfitMockup({ t }: { t: LandingCopy }) {
   );
 }
 
-/** Hero composite: the profit dashboard with an issued-invoice toast on top. */
-export function HeroMockup({ t }: { t: LandingCopy }) {
+/** Loop-section composite: the profit dashboard with an issued-invoice toast on top. */
+export function LoopMockup({ t }: { t: LandingCopy }) {
   const c = t.ai.chat;
   return (
     <div className="relative">
       <div
         aria-hidden="true"
-        className="absolute -inset-6 rounded-[2rem] bg-gradient-to-tr from-violet-600/40 via-teal-500/25 to-pink-400/30 blur-3xl"
+        className="absolute -inset-6 rounded-[2rem] bg-gradient-to-tr from-violet-600/20 via-teal-500/10 to-pink-400/15 blur-3xl"
       />
       <WindowFrame title="InvoLoops" className="relative">
         <ProfitMockup t={t} />
@@ -138,6 +152,127 @@ export function HeroMockup({ t }: { t: LandingCopy }) {
             <p className="truncate text-xs text-muted-foreground">{c.doneSent}</p>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Twelve-point starburst on a 100×100 box, behind the hero's "free" sticker. */
+const STARBURST =
+  "50,0 59.8,13.3 75,6.7 76.9,23.1 93.3,25 86.7,40.2 100,50 86.7,59.8 93.3,75 76.9,76.9 75,93.3 59.8,86.7 50,100 40.2,86.7 25,93.3 23.1,76.9 6.7,75 13.3,59.8 0,50 13.3,40.2 6.7,25 23.1,23.1 25,6.7 40.2,13.3";
+
+/** Hero composite: a prompt to the visitor's own AI, the invoice it issued, and a "free" sticker. */
+export function PromptHeroMockup({ t }: { t: LandingCopy }) {
+  const h = t.heroMockup;
+  return (
+    <div className="relative pt-6">
+      <div
+        aria-hidden="true"
+        className="absolute -inset-6 rounded-[2rem] bg-gradient-to-tr from-violet-600/40 via-teal-500/25 to-pink-400/30 blur-3xl"
+      />
+      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#1f1e1d] text-[#f5f4ef] shadow-2xl">
+        <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+          <AiMarks />
+          <span className="text-xs font-semibold">{h.appName}</span>
+          <span className="ms-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/70">
+            InvoLoops · MCP
+          </span>
+        </div>
+        <div className="space-y-3 p-4 pb-16 sm:p-5 sm:pb-20">
+          <p className="ms-auto w-fit max-w-[90%] rounded-2xl bg-[#393937] px-3.5 py-2.5 text-sm leading-relaxed sm:text-base">
+            {h.prompt}
+          </p>
+          <p className="flex items-center gap-2 text-xs text-white/60">
+            <span className="h-1.5 w-1.5 rounded-full bg-teal-300 motion-safe:animate-pulse" />
+            {h.drafting}
+          </p>
+        </div>
+      </div>
+      <InvoicePreviewCard
+        doc={h.invoice}
+        className="relative -mt-12 ms-[10%] shadow-2xl sm:ms-[14%] sm:-me-4"
+      />
+      <div className="absolute -top-1 -end-2 h-24 w-24 -rotate-12 drop-shadow-xl sm:-end-6 sm:h-28 sm:w-28">
+        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
+          <polygon points={STARBURST} className="fill-pink-700" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-xl font-black text-white sm:text-2xl">
+          {h.free}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+type InvoiceDoc = {
+  business: string;
+  docTitle: string;
+  number: string;
+  to: string;
+  customer: string;
+  line: string;
+  subtotal: string;
+  vat: string;
+  total: string;
+  subtotalValue: string;
+  vatValue: string;
+  totalValue: string;
+  allocation: string;
+  allocationValue: string;
+  signed: string;
+};
+
+/** The issued PDF as a card. Shared by the hero and Studio so they never drift apart. */
+function InvoicePreviewCard({ doc, className = "shadow-md" }: { doc: InvoiceDoc; className?: string }) {
+  return (
+    <div className={`rounded-lg border border-border bg-white p-4 text-slate-900 ${className}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <span className="block h-6 w-6 rounded-md bg-gradient-to-br from-violet-600 to-teal-500" />
+          <p className="mt-1.5 text-xs font-semibold">{doc.business}</p>
+        </div>
+        <div className="text-end">
+          <p className="text-sm font-bold text-violet-700">{doc.docTitle}</p>
+          <p className="font-mono text-[11px] text-slate-500" dir="ltr">
+            {doc.number}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 border-t border-slate-200 pt-2 text-[11px]">
+        <p className="text-slate-500">{doc.to}</p>
+        <p className="font-medium">{doc.customer}</p>
+      </div>
+      <div className="mt-2 flex justify-between gap-2 rounded bg-slate-50 px-2 py-1.5 text-[11px]">
+        <span className="truncate">{doc.line}</span>
+        <span className="tabular-nums">{doc.subtotalValue}</span>
+      </div>
+      <dl className="mt-2 space-y-0.5 text-[11px]">
+        {[
+          { k: doc.subtotal, v: doc.subtotalValue },
+          { k: doc.vat, v: doc.vatValue },
+        ].map((row) => (
+          <div key={row.k} className="flex justify-between">
+            <dt className="text-slate-500">{row.k}</dt>
+            <dd className="tabular-nums">{row.v}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between border-t border-slate-200 pt-1 text-xs font-bold">
+          <dt>{doc.total}</dt>
+          <dd className="tabular-nums">{doc.totalValue}</dd>
+        </div>
+      </dl>
+      <div className="mt-3 flex items-end justify-between gap-2 border-t border-slate-200 pt-2">
+        <div className="space-y-1 text-[10px]">
+          <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            {doc.allocation}: {doc.allocationValue}
+          </p>
+          <p className="inline-flex items-center gap-1 text-slate-500">
+            <Check className="h-3 w-3" aria-hidden="true" />
+            {doc.signed}
+          </p>
+        </div>
+        <QrCode className="h-9 w-9 flex-shrink-0 text-slate-800" aria-hidden="true" />
       </div>
     </div>
   );
@@ -176,56 +311,25 @@ export function StudioMockup({ t }: { t: LandingCopy }) {
 
         {/* Live preview of the issued PDF */}
         <div className="bg-muted/40 p-5">
-          <div className="rounded-lg border border-border bg-white p-4 text-slate-900 shadow-md">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="block h-6 w-6 rounded-md bg-gradient-to-br from-violet-600 to-teal-500" />
-                <p className="mt-1.5 text-xs font-semibold">{m.previewBusiness}</p>
-              </div>
-              <div className="text-end">
-                <p className="text-sm font-bold text-violet-700">{m.previewDocTitle}</p>
-                <p className="font-mono text-[11px] text-slate-500" dir="ltr">
-                  {m.previewNumber}
-                </p>
-              </div>
-            </div>
-            <div className="mt-3 border-t border-slate-200 pt-2 text-[11px]">
-              <p className="text-slate-500">{m.previewTo}</p>
-              <p className="font-medium">{m.customer}</p>
-            </div>
-            <div className="mt-2 flex justify-between gap-2 rounded bg-slate-50 px-2 py-1.5 text-[11px]">
-              <span className="truncate">{m.line}</span>
-              <span className="tabular-nums">{m.subtotalValue}</span>
-            </div>
-            <dl className="mt-2 space-y-0.5 text-[11px]">
-              {[
-                { k: m.subtotal, v: m.subtotalValue },
-                { k: m.vat, v: m.vatValue },
-              ].map((row) => (
-                <div key={row.k} className="flex justify-between">
-                  <dt className="text-slate-500">{row.k}</dt>
-                  <dd className="tabular-nums">{row.v}</dd>
-                </div>
-              ))}
-              <div className="flex justify-between border-t border-slate-200 pt-1 text-xs font-bold">
-                <dt>{m.total}</dt>
-                <dd className="tabular-nums">{m.totalValue}</dd>
-              </div>
-            </dl>
-            <div className="mt-3 flex items-end justify-between gap-2 border-t border-slate-200 pt-2">
-              <div className="space-y-1 text-[10px]">
-                <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
-                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                  {m.allocation}: {m.allocationValue}
-                </p>
-                <p className="inline-flex items-center gap-1 text-slate-500">
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                  {m.signed}
-                </p>
-              </div>
-              <QrCode className="h-9 w-9 flex-shrink-0 text-slate-800" aria-hidden="true" />
-            </div>
-          </div>
+          <InvoicePreviewCard
+            doc={{
+              business: m.previewBusiness,
+              docTitle: m.previewDocTitle,
+              number: m.previewNumber,
+              to: m.previewTo,
+              customer: m.customer,
+              line: m.line,
+              subtotal: m.subtotal,
+              vat: m.vat,
+              total: m.total,
+              subtotalValue: m.subtotalValue,
+              vatValue: m.vatValue,
+              totalValue: m.totalValue,
+              allocation: m.allocation,
+              allocationValue: m.allocationValue,
+              signed: m.signed,
+            }}
+          />
         </div>
       </div>
     </WindowFrame>
@@ -315,9 +419,7 @@ export function ChatMockup({ t }: { t: LandingCopy }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#1f1e1d] text-[#f5f4ef] shadow-2xl">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#d97757] text-white">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
+        <AiMarks />
         <span className="text-xs font-semibold">{c.appName}</span>
         <span className="ms-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/70">
           InvoLoops · MCP

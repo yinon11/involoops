@@ -6,6 +6,7 @@ import { eq, and, desc, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getBusinessEntityForUserOrNull } from "@/lib/rbac/current-business-entity";
 import { requireActorUserId as requireUserId } from "@/lib/team/enforce";
+import { insertCustomer, updateCustomerFields } from "@/lib/customers/service";
 
 export async function getCustomers() {
   const userId = await requireUserId("view_customers");
@@ -139,10 +140,7 @@ export async function createCustomer(data: {
   notes?: string;
 }) {
   const userId = await requireUserId("manage_customers");
-  const [row] = await db
-    .insert(customers)
-    .values({ ...data, userId })
-    .returning();
+  const row = await insertCustomer(userId, data);
   revalidatePath("/outbound");
   revalidatePath("/customers");
   return row;
@@ -160,11 +158,7 @@ export async function updateCustomer(
   }
 ) {
   const userId = await requireUserId("manage_customers");
-  const [row] = await db
-    .update(customers)
-    .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(customers.id, id), eq(customers.userId, userId)))
-    .returning();
+  const row = (await updateCustomerFields(userId, id, data)) ?? undefined;
   revalidatePath("/outbound");
   revalidatePath("/customers");
   return row;

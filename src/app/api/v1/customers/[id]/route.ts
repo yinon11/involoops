@@ -6,6 +6,7 @@ import { runApiRoute } from "@/lib/api/handler";
 import { ApiError, apiErrors } from "@/lib/api/errors";
 import { serializeCustomer } from "@/lib/api/serializers/customer";
 import { customerUpdateSchema } from "@/lib/api/schemas";
+import { CustomerNameConflictError, updateCustomerFields } from "@/lib/customers/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,29 +43,19 @@ export async function PATCH(
       idempotency: "supported",
     },
     async ({ ctx, body }) => {
-      const patch: Record<string, unknown> = { updatedAt: new Date() };
-      if (body.name !== undefined) patch.name = body.name;
-      if (body.email !== undefined) patch.email = body.email;
-      if (body.phone !== undefined) patch.phone = body.phone;
-      if (body.address !== undefined) patch.address = body.address;
-      if (body.tax_id !== undefined) patch.taxId = body.tax_id;
-      if (body.notes !== undefined) patch.notes = body.notes;
-
       try {
-        const [row] = await db
-          .update(customers)
-          .set(patch)
-          .where(and(eq(customers.id, id), eq(customers.userId, ctx.user.id)))
-          .returning();
+        const row = await updateCustomerFields(ctx.user.id, id, {
+          name: body.name,
+          email: body.email,
+          phone: body.phone,
+          address: body.address,
+          taxId: body.tax_id,
+          notes: body.notes,
+        });
         if (!row) throw apiErrors.notFound("Customer");
         return { status: 200, body: serializeCustomer(row) };
       } catch (err) {
-        if (
-          typeof err === "object" &&
-          err !== null &&
-          "code" in err &&
-          (err as { code?: string }).code === "23505"
-        ) {
+        if (err instanceof CustomerNameConflictError) {
           throw new ApiError({
             code: "conflict",
             status: 409,

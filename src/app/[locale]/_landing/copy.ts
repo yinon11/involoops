@@ -5,27 +5,30 @@
  * landing page reads it. Both locales must keep the same shape: the page and
  * the mockups index into `landingCopy[locale]` without per-locale branching.
  *
- * ITA-approval claims live under `ita` and in the third FAQ item of each
- * locale. Re-check both if the approval status ever needs different wording.
+ * ITA claims live under `meta`, `ita`, in `hero.subtitle`, in `finalCta.sub`
+ * and in the third FAQ item of each locale. The ITA registers invoicing
+ * software; it does not approve or endorse it, so say "registered", never
+ * "approved". Re-check all of them if the status ever needs other wording.
  */
 export const landingCopy = {
   en: {
     meta: {
-      title: "Free Invoice Software for Israel, ITA-Approved | InvoLoops",
+      title: "Free Invoicing Software for Israel, with Your Own AI | InvoLoops",
       description:
-        "Free, ITA-approved invoicing: tax invoices, receipts, credit notes and proformas with automatic allocation numbers, plus spend-per-vendor insights. Open source.",
-      ogAlt: "InvoLoops: free invoicing with ITA allocation numbers, and insights into your business",
-      ogEyebrow: "InvoLoops · Studio + Insights",
-      ogTitle: "Free invoicing. And the full picture of your business.",
-      ogSub: "ITA allocation numbers · Spend per vendor · Issue from Claude (MCP) · Open source",
+        "Issue tax invoices, receipts and credit notes in one sentence from your own AI. Free invoicing software, registered with the Israel Tax Authority, with automatic allocation numbers.",
+      ogAlt: "InvoLoops: issue invoices effortlessly with your own personal AI",
+      ogEyebrow: "InvoLoops",
+      ogTitle: "Issue invoices effortlessly with your own personal AI",
+      ogSub: "Registered with the Israel Tax Authority · Free · Connect in 3 clicks",
       appStudio: "Free invoicing software for Israeli businesses: tax invoices, receipts, credit notes, proformas and delivery notes with automatic ITA allocation numbers.",
       appInsights: "AI expense insights: reads supplier invoices, shows spend per vendor, profit and a VAT estimate, with instant search and ZIP download.",
     },
     ita: {
-      badge: "ITA-approved invoicing software",
-      proof: "Approved by the Israel Tax Authority",
+      badge: "Registered with the Israel Tax Authority",
+      proof: "Registered with the Israel Tax Authority",
     },
     nav: {
+      demo: "How it works",
       studio: "Invoicing",
       insights: "Insights",
       ai: "AI & MCP",
@@ -36,13 +39,70 @@ export const landingCopy = {
       cta: "Join free",
     },
     hero: {
-      titleLead: "Free invoicing.",
-      titleAccent: "And the full picture of your business.",
+      titleLead: "Issue invoices effortlessly",
+      titleAccent: "with your own personal AI",
       subtitle:
-        "Issue tax invoices, receipts, credit notes and proformas at no cost, with the ITA allocation number requested for you. Every supplier invoice you receive turns into insight: what you paid each vendor, what you actually kept, and where money is leaking.",
+        "Connect your AI to InvoLoops in 3 clicks and turn it into invoicing software. Free. And fully compliant with Israel Tax Authority requirements.",
       primaryCta: "Create a free account",
       secondaryCta: "See how it works",
       micro: ["No credit card", "No monthly subscription", "Open source"],
+      worksWith: "Works with",
+    },
+    heroMockup: {
+      appName: "Your AI",
+      prompt: "Issue an invoice to Israel Israeli. ₪15,000. For: software development services.",
+      drafting: "Preparing a draft…",
+      free: "Free",
+      invoice: {
+        business: "Your Business Ltd.",
+        docTitle: "Tax Invoice",
+        number: "2026-TI-000144",
+        to: "Bill to",
+        customer: "Israel Israeli",
+        line: "Software development services",
+        subtotal: "Subtotal",
+        vat: "VAT 18%",
+        total: "Total",
+        subtotalValue: "₪15,000.00",
+        vatValue: "₪2,700.00",
+        totalValue: "₪17,700.00",
+        allocation: "Allocation no.",
+        allocationValue: "Received from ITA",
+        signed: "Digitally signed",
+      },
+    },
+    demo: {
+      eyebrow: "See how it works",
+      title: "A few seconds. From prompt to invoice.",
+      body: "Connect InvoLoops to ChatGPT or Claude once. From then on, issue an invoice whenever you need one.",
+      play: "Play",
+      close: "Close",
+      chooseAi: "Show the video for",
+      videos: [
+        { key: "connect", label: "One time", title: "Connect once" },
+        { key: "issue", label: "Whenever you need", title: "Issue whenever you need" },
+      ],
+      // The first is the default. Each one's videos follow `videos` above.
+      assistants: [
+        {
+          id: "chatgpt",
+          name: "ChatGPT",
+          duration: "1:17",
+          videos: [
+            { body: "Add InvoLoops as a plugin in ChatGPT and approve access.", duration: "0:37" },
+            { body: "Tell ChatGPT what you need, and the invoice goes out.", duration: "0:41" },
+          ],
+        },
+        {
+          id: "claude",
+          name: "Claude",
+          duration: "1:02",
+          videos: [
+            { body: "Add InvoLoops as a connector in Claude and approve access.", duration: "0:32" },
+            { body: "Tell Claude what you need, and the invoice goes out.", duration: "0:30" },
+          ],
+        },
+      ],
     },
     proof: [
       "Automatic allocation numbers",
@@ -215,9 +275,8 @@ export const landingCopy = {
       },
     },
     ai: {
-      eyebrow: "New · MCP",
-      title: "Issue an invoice without opening the app.",
-      body: "Connect InvoLoops to Claude, or any MCP client, once. From then on you just say what you need, and the invoice goes out. No forms, no menus.",
+      eyebrow: "3 clicks",
+      title: "Here's how you connect your AI.",
       steps: [
         {
           title: "Add the connector",
@@ -281,11 +340,27 @@ export const landingCopy = {
     },
     pricing: {
       title: "What does it cost? Most likely nothing.",
-      subtitle: "No subscriptions. No feature paywalls.",
+      subtitle: "Issuing invoices is always free. The only optional cost is AI reading the invoices you receive.",
+      explainer: {
+        title: "When do you pay anything?",
+        items: [
+          {
+            tag: "Issuing invoices",
+            body: "Free. No Claude key, no fee, ever.",
+          },
+          {
+            tag: "Reading invoices you receive",
+            body: "You upload a supplier invoice and Claude reads it for you: supplier name, amount, VAT and more. That reading needs a Claude API key: your own, or ours on the free tier.",
+          },
+          {
+            tag: "Prefer no key at all?",
+            body: "Keep issuing for free. You'll see your issued invoices, but income and profit are calculated only once received invoices have been read.",
+          },
+        ],
+      },
       studio: {
         tag: "Studio · Invoicing",
         price: "₪0",
-        note: "Forever. Really.",
         bullets: [
           "All 6 document types",
           "ITA allocation numbers",
@@ -298,7 +373,8 @@ export const landingCopy = {
       byok: {
         tag: "Insights · your Claude key",
         price: "₪0",
-        note: "You pay Anthropic directly, typically a few cents per invoice.",
+        note: "You pay Anthropic directly, typically a few cents per received invoice.",
+        notNeeded: "Only for scanning invoices you receive. Never needed to issue.",
         bullets: [
           "Every Insights feature",
           "Your key is encrypted at rest",
@@ -307,30 +383,44 @@ export const landingCopy = {
         cta: "Connect your key",
       },
       ourKey: {
-        tag: "Insights · our key",
-        price: "Symbolic fee",
-        note: "The real AI cost plus a tiny margin to keep the lights on.",
+        tag: "Insights · our free tier",
+        price: "₪0",
+        note: "No Claude key? Use ours, free, for up to 10 received invoices a month.",
+        notNeeded: "Only for scanning invoices you receive. Never needed to issue.",
         bullets: [
           "Zero setup",
-          "Transparent per-invoice pricing",
+          "10 received invoices a month",
           "Switch to your own key anytime",
         ],
         cta: "Use our key",
       },
-      footnote: "PDFs that already contain text are read without any AI key.",
+      footnote: "PDFs that already contain text are read without any AI key. Issuing invoices never uses AI, so it never costs anything.",
+      limits: {
+        title: "Room to grow, built on trust",
+        body: "To keep everyone's books safe from stolen passwords and runaway scripts, a new account starts with a daily allowance that grows as it builds a track record. Most businesses never come near it, and high volume is one email away.",
+        headers: ["Level", "When", "Documents a day"],
+        rows: [
+          ["New", "First 7 days of your account", "10"],
+          ["Established", "After the first 7 days, automatically", "30"],
+          ["Trusted", "On request, for a business with a steady track record", "100"],
+          ["Verified", "On request, for a business connected to the Tax Authority", "300"],
+          ["High volume", "On request: tell us about your business and expected volume", "1,000"],
+        ],
+        cta: "Ask for a higher limit",
+      },
       recommended: "Start here",
     },
     trust: {
       title: "Why is it free? (And what's the catch?)",
-      body: "The catch is in plain sight. InvoLoops is open source under AGPL-3.0: anyone can read the code and see exactly what happens to their data. We believe a small business shouldn't need a monthly subscription just to comply with the law. Two things pay for it: a small AI fee from those who choose to use our key, and sponsored offers from partners such as accountants and banks, always marked as sponsored. A partner gets your details only if you ask them to contact you.",
+      body: "The catch is in plain sight. InvoLoops is open source under AGPL-3.0: anyone can see how it works, and add features to our repository on GitHub. We believe a small business shouldn't need a monthly subscription just to comply with the law. Invoicing is paid for by sponsored offers from partners such as accountants and banks, always marked as sponsored. A partner gets your details only if you ask them to contact you.",
       items: [
         {
           title: "Your data is yours",
           body: "Every record is scoped to your account, and you can export everything anytime.",
         },
         {
-          title: "Open code, on GitHub",
-          body: "Read it, audit it, contribute to it. Nothing about your books happens in a black box.",
+          title: "No black box",
+          body: "Everything that happens to your books runs in code anyone can audit.",
         },
         {
           title: "Built for Israeli law",
@@ -344,14 +434,18 @@ export const landingCopy = {
       items: [
         {
           q: "Is it really free?",
-          a: "Yes. Issuing documents in Studio is free with no limit on customers or document types. Insights is free when you bring your own Claude API key; if you use ours, there is a small, transparent per-invoice fee. PDFs that already contain text are read without any key.",
+          a: "Yes. We don't charge for anything. Issuing documents in Studio is free, with no key. Reading invoices you receive uses AI: add your own Claude key, or use ours on the free tier for up to 10 received invoices a month.",
+        },
+        {
+          q: "When do I need a Claude API key?",
+          a: "Only for scanning invoices you receive, never for issuing. You upload a supplier invoice, we use Claude to read it and show you the extracted numbers (total, VAT, supplier name and more). That needs a Claude API key: add your own and pay Anthropic directly, or use ours on the free tier for up to 10 received invoices a month. If you want neither, you can keep issuing invoices for free. You'll just see what you issued, because income and profit can only be calculated once received invoices are read.",
         },
         {
           q: "Will it stay free?",
           a: "Honestly, we can't promise what the future holds, but right now we have no plans to charge for it. And whatever happens, you're never locked in: there's no contract and no commitment, you can export all your data, and you're free to leave anytime.",
         },
         {
-          q: "Is InvoLoops approved by the Israel Tax Authority?",
+          q: "Is InvoLoops registered with the Israel Tax Authority?",
           a: "Yes. InvoLoops is registered with the ITA as invoicing software. To receive allocation numbers you authorize InvoLoops once from your personal area on gov.il. It takes about two minutes and is renewed every 90 days, and we remind you before it expires.",
         },
         {
@@ -393,29 +487,30 @@ export const landingCopy = {
       ],
     },
     finalCta: {
-      title: "Your next invoice can go out in two minutes.",
-      sub: "Create a free account, fill in your business details, and issue. No credit card.",
+      title: "Your next invoice, in one sentence.",
+      sub: "Free. Registered with the Israel Tax Authority. No credit card.",
       primary: "Create a free account",
       secondary: "Talk to us",
     },
   },
   he: {
     meta: {
-      title: "הפקת חשבוניות בחינם עם מספר הקצאה | InvoLoops",
+      title: "תוכנה להפקת חשבוניות בחינם, עם ה־AI שלכם | InvoLoops",
       description:
-        "תוכנה להפקת חשבוניות בחינם, מאושרת ע״י רשות המסים: חשבונית מס, קבלה, זיכוי וחשבון עסקה עם מספר הקצאה אוטומטי, ותובנות על ההוצאות לפי ספק. קוד פתוח.",
-      ogAlt: "InvoLoops: הפקת חשבוניות בחינם עם מספר הקצאה, ותובנות על העסק",
-      ogEyebrow: "InvoLoops · Studio + Insights",
-      ogTitle: "חשבוניות בחינם. ותמונה מלאה של העסק.",
-      ogSub: "מספרי הקצאה · הוצאות לפי ספק · הפקה מתוך Claude · קוד פתוח",
+        "מנפיקים חשבונית מס, קבלה או זיכוי במשפט אחד מתוך ה־AI שלכם. תוכנה חינמית להפקת חשבוניות, רשומה ברשות המסים, עם מספר הקצאה אוטומטי.",
+      ogAlt: "InvoLoops: תנפיקו חשבוניות בקלות עם ה־AI האישי שלכם",
+      ogEyebrow: "InvoLoops",
+      ogTitle: "תנפיקו חשבוניות בקלות עם ה־AI האישי שלכם",
+      ogSub: "רשומה ברשות המסים · בחינם · מתחברים ב־3 קליקים",
       appStudio: "תוכנה חינמית להפקת חשבוניות לעסקים בישראל: חשבונית מס, קבלה, חשבונית זיכוי, חשבון עסקה ותעודת משלוח, עם מספר הקצאה אוטומטי מרשות המסים.",
       appInsights: "תובנות הוצאות מבוססות AI: קריאת חשבוניות ספקים, הוצאות לפי ספק, רווח והערכת מע״מ, עם חיפוש מיידי והורדה כ־ZIP.",
     },
     ita: {
-      badge: "תוכנה מאושרת ע״י רשות המסים",
-      proof: "מאושרת ע״י רשות המסים",
+      badge: "תוכנה רשומה ברשות המסים",
+      proof: "רשומה ברשות המסים",
     },
     nav: {
+      demo: "איך זה עובד",
       studio: "הפקת חשבוניות",
       insights: "תובנות",
       ai: "AI ו־MCP",
@@ -426,13 +521,69 @@ export const landingCopy = {
       cta: "הצטרפו בחינם",
     },
     hero: {
-      titleLead: "חשבוניות בחינם.",
-      titleAccent: "ותמונה מלאה של העסק.",
+      titleLead: "תנפיקו חשבוניות בקלות",
+      titleAccent: "עם ה־AI האישי שלכם",
       subtitle:
-        "מפיקים חשבונית מס, קבלה, זיכוי או חשבון עסקה בלי לשלם שקל, ומספר ההקצאה מרשות המסים מתבקש בשבילכם. וכל חשבונית ספק שנכנסת הופכת לתובנה: כמה שילמתם לכל ספק, כמה באמת נשאר לכם, ואיפה הכסף בורח.",
+        "מחברים את ה־AI שלכם ל־InvoLoops ב־3 קליקים, והופכים אותו לתוכנה להנפקת חשבוניות. בחינם. ותוך עמידה מלאה בתנאים של רשות המסים.",
       primaryCta: "פתחו חשבון בחינם",
       secondaryCta: "ראו איך זה עובד",
       micro: ["בלי כרטיס אשראי", "בלי מנוי חודשי", "קוד פתוח"],
+      worksWith: "עובד עם",
+    },
+    heroMockup: {
+      appName: "ה־AI שלכם",
+      prompt: "תנפיק חשבונית לישראל ישראלי. 15,000 ש״ח. עבור: שירותי פיתוח תוכנה.",
+      drafting: "מכין טיוטה…",
+      free: "חינם",
+      invoice: {
+        business: "העסק שלכם בע״מ",
+        docTitle: "חשבונית מס",
+        number: "2026-TI-000144",
+        to: "לכבוד",
+        customer: "ישראל ישראלי",
+        line: "שירותי פיתוח תוכנה",
+        subtotal: "סכום לפני מע״מ",
+        vat: "מע״מ 18%",
+        total: "סה״כ לתשלום",
+        subtotalValue: "15,000.00 ₪",
+        vatValue: "2,700.00 ₪",
+        totalValue: "17,700.00 ₪",
+        allocation: "מספר הקצאה",
+        allocationValue: "התקבל מרשות המסים",
+        signed: "חתום דיגיטלית",
+      },
+    },
+    demo: {
+      eyebrow: "ראו איך זה עובד",
+      title: "כמה שניות. מהפרומט ועד החשבונית.",
+      body: "מחברים את InvoLoops ל־ChatGPT או ל־Claude פעם אחת, ומאז מנפיקים חשבונית בכל פעם שצריך.",
+      play: "הפעלה",
+      close: "סגירה",
+      chooseAi: "הסרטון עבור",
+      videos: [
+        { key: "connect", label: "חד פעמי", title: "מחברים פעם אחת" },
+        { key: "issue", label: "בכל פעם שצריך", title: "מנפיקים כשצריך" },
+      ],
+      assistants: [
+        {
+          id: "chatgpt",
+          name: "ChatGPT",
+          duration: "1:25",
+          videos: [
+            { body: "מוסיפים את InvoLoops כתוסף ב־ChatGPT ומאשרים גישה.", duration: "0:41" },
+            { body: "כותבים ל־ChatGPT מה צריך, והחשבונית יוצאת.", duration: "0:44" },
+          ],
+        },
+        {
+          id: "claude",
+          name: "Claude",
+          duration: "1:10",
+          videos: [
+            { body: "מוסיפים את InvoLoops כמחבר ב־Claude ומאשרים גישה.", duration: "0:38" },
+            { body: "כותבים ל־Claude מה צריך, והחשבונית יוצאת.", duration: "0:32" },
+          ],
+        },
+      ],
     },
     proof: [
       "מספרי הקצאה אוטומטיים",
@@ -605,9 +756,8 @@ export const landingCopy = {
       },
     },
     ai: {
-      eyebrow: "חדש · MCP",
-      title: "מפיקים חשבונית בלי להיכנס לאפליקציה.",
-      body: "מחברים את InvoLoops ל־Claude, או לכל לקוח MCP, פעם אחת. מאותו רגע פשוט כותבים מה צריך, והחשבונית יוצאת. בלי טפסים ובלי תפריטים.",
+      eyebrow: "3 קליקים",
+      title: "ככה מחברים את ה־AI שלכם.",
       steps: [
         {
           title: "מוסיפים מחבר",
@@ -671,11 +821,27 @@ export const landingCopy = {
     },
     pricing: {
       title: "כמה זה עולה? כנראה כלום.",
-      subtitle: "בלי מנויים. בלי פיצ׳רים נעולים מאחורי תשלום.",
+      subtitle: "הנפקת חשבוניות היא תמיד בחינם. העלות היחידה, והיא אופציונלית, היא קריאת חשבוניות שהתקבלו בידי AI.",
+      explainer: {
+        title: "מתי משלמים משהו?",
+        items: [
+          {
+            tag: "הנפקת חשבוניות",
+            body: "חינם. בלי מפתח Claude ובלי תשלום, אף פעם.",
+          },
+          {
+            tag: "קריאת חשבוניות שקיבלתם",
+            body: "מעלים חשבונית מספק ו־Claude קורא אותה בשבילכם: שם הספק, סכום, מע״מ ועוד. הקריאה דורשת מפתח Claude API: שלכם, או שלנו במסלול החינמי.",
+          },
+          {
+            tag: "מעדיפים בלי מפתח בכלל?",
+            body: "ממשיכים להנפיק בחינם. תראו את החשבוניות שהנפקתם, אבל חישוב הכנסות ורווח אפשרי רק לאחר שחשבוניות שהתקבלו נקראו.",
+          },
+        ],
+      },
       studio: {
         tag: "Studio · הפקת חשבוניות",
         price: "0 ₪",
-        note: "לתמיד. באמת.",
         bullets: [
           "כל 6 סוגי המסמכים",
           "מספרי הקצאה מרשות המסים",
@@ -688,7 +854,8 @@ export const landingCopy = {
       byok: {
         tag: "Insights · מפתח Claude שלכם",
         price: "0 ₪",
-        note: "משלמים ישירות ל־Anthropic, בדרך כלל אגורות בודדות לחשבונית.",
+        note: "משלמים ישירות ל־Anthropic, בדרך כלל אגורות בודדות לכל חשבונית שהתקבלה.",
+        notNeeded: "נדרש רק לסריקת חשבוניות שקיבלתם. לעולם לא להנפקה.",
         bullets: [
           "כל יכולות Insights",
           "המפתח שלכם מוצפן",
@@ -697,30 +864,44 @@ export const landingCopy = {
         cta: "מחברים מפתח משלכם",
       },
       ourKey: {
-        tag: "Insights · המפתח שלנו",
-        price: "דמי שימוש סמליים",
-        note: "עלות ה־AI האמיתית ועוד מרווח קטן שמחזיק את השירות.",
+        tag: "Insights · המסלול החינמי שלנו",
+        price: "0 ₪",
+        note: "אין לכם מפתח Claude? השתמשו בשלנו, בחינם, לעד 10 חשבוניות שהתקבלו בחודש.",
+        notNeeded: "נדרש רק לסריקת חשבוניות שקיבלתם. לעולם לא להנפקה.",
         bullets: [
           "בלי שום הגדרה",
-          "תמחור שקוף לכל חשבונית",
+          "10 חשבוניות שהתקבלו בחודש",
           "עוברים למפתח שלכם מתי שרוצים",
         ],
         cta: "משתמשים במפתח שלנו",
       },
-      footnote: "קובצי PDF שכבר מכילים טקסט נקראים גם בלי מפתח AI.",
+      footnote: "קובצי PDF שכבר מכילים טקסט נקראים גם בלי מפתח AI. הנפקת חשבוניות אינה משתמשת ב־AI, ולכן אינה עולה כסף.",
+      limits: {
+        title: "מקום לגדול, על בסיס אמון",
+        body: "כדי לשמור על הספרים של כולם מפני סיסמאות גנובות וסקריפטים שיצאו משליטה, חשבון חדש מתחיל עם מכסה יומית שגדלה ככל שהוא צובר היסטוריה. רוב העסקים לא מתקרבים אליה, ונפח גבוה נמצא במרחק מייל אחד.",
+        headers: ["רמה", "מתי", "מסמכים ביום"],
+        rows: [
+          ["חדש", "7 הימים הראשונים של החשבון", "10"],
+          ["ותיק", "אחרי 7 הימים הראשונים, אוטומטית", "30"],
+          ["אמין", "לפי בקשה, לעסק עם היסטוריית שימוש רציפה", "100"],
+          ["מאומת", "לפי בקשה, לעסק שמחובר לרשות המסים", "300"],
+          ["נפח גבוה", "לפי בקשה: ספרו לנו על העסק ועל הנפח הצפוי", "1,000"],
+        ],
+        cta: "מבקשים מכסה גבוהה יותר",
+      },
       recommended: "מתחילים כאן",
     },
     trust: {
       title: "למה זה בחינם? (ומה הקאץ׳?)",
-      body: "הקאץ׳ גלוי לעין. InvoLoops הוא קוד פתוח ברישיון AGPL-3.0: כל אחד יכול לקרוא את הקוד ולראות בדיוק מה קורה עם הנתונים שלו. אנחנו מאמינים שעסק קטן לא צריך לשלם מנוי חודשי רק כדי לעמוד בחוק. שני דברים מממנים את השירות: דמי AI סמליים ממי שבוחר להשתמש במפתח שלנו, והצעות ממומנות של שותפים כמו רואי חשבון ובנקים, שתמיד מסומנות כממומנות. שותף מקבל את הפרטים שלכם רק אם ביקשתם שייצור איתכם קשר.",
+      body: "הקאץ׳ גלוי לעין. InvoLoops הוא קוד פתוח ברישיון AGPL-3.0: כל אחד יכול לראות איך התוכנה עובדת, ומי שרוצה — גם להוסיף לה יכולות ב־GitHub. אנחנו מאמינים שעסק קטן לא צריך לשלם מנוי חודשי רק כדי לעמוד בחוק. את הנפקת החשבוניות מממנות הצעות ממומנות של שותפים כמו רואי חשבון ובנקים, שתמיד מסומנות כממומנות. שותף מקבל את הפרטים שלכם רק אם ביקשתם שייצור איתכם קשר.",
       items: [
         {
           title: "הנתונים שלכם שייכים לכם",
           body: "כל רשומה משויכת לחשבון שלכם בלבד, ואפשר לייצא הכול בכל רגע.",
         },
         {
-          title: "קוד פתוח ב־GitHub",
-          body: "קראו, בדקו, תרמו. שום דבר בספרים שלכם לא קורה בקופסה שחורה.",
+          title: "בלי קופסה שחורה",
+          body: "כל מה שקורה בספרים שלכם רץ בקוד שכל אחד יכול לבדוק.",
         },
         {
           title: "נבנה לחוק הישראלי",
@@ -734,14 +915,18 @@ export const landingCopy = {
       items: [
         {
           q: "זה באמת בחינם?",
-          a: "כן. הפקת מסמכים ב־Studio חינמית, בלי הגבלה על לקוחות או על סוגי מסמכים. Insights חינמי כשמחברים מפתח Claude משלכם; אם משתמשים במפתח שלנו, יש דמי שימוש קטנים ושקופים לכל חשבונית. קובצי PDF שכבר מכילים טקסט נקראים גם בלי מפתח.",
+          a: "כן. אנחנו לא גובים כסף על שום דבר. הנפקת מסמכים ב־Studio חינמית, בלי מפתח. קריאת חשבוניות שקיבלתם משתמשת ב־AI: מוסיפים מפתח Claude משלכם, או משתמשים בשלנו במסלול החינמי לעד 10 חשבוניות שהתקבלו בחודש.",
+        },
+        {
+          q: "מתי צריך מפתח Claude API?",
+          a: "רק לסריקת חשבוניות שקיבלתם, לעולם לא להנפקה. מעלים חשבונית מספק, אנחנו משתמשים ב־Claude כדי לקרוא אותה ומציגים לכם את המספרים שחולצו (סכום, מע״מ, שם הספק ועוד). לשם כך נדרש מפתח Claude API: מוסיפים מפתח משלכם ומשלמים ישירות ל־Anthropic, או משתמשים בשלנו במסלול החינמי לעד 10 חשבוניות שהתקבלו בחודש. מי שלא רוצה אף אחד מהם יכול להמשיך להנפיק חשבוניות בחינם, ופשוט יראה את מה שהנפיק, כי חישוב הכנסות ורווח אפשרי רק לאחר שחשבוניות שהתקבלו נקראו.",
         },
         {
           q: "זה יישאר בחינם?",
           a: "בכנות, אנחנו לא יכולים להבטיח מה יהיה בעתיד, אבל כרגע אין לנו שום תוכנית לגבות על זה כסף. ובכל מקרה, אתם לא מתחייבים לכלום: אין חוזה ואין התחייבות, אפשר לייצא את כל הנתונים ולעזוב מתי שרוצים.",
         },
         {
-          q: "האם InvoLoops מאושרת ע״י רשות המסים?",
+          q: "האם InvoLoops רשומה ברשות המסים?",
           a: "כן. InvoLoops רשומה ברשות המסים כתוכנה להפקת חשבוניות. כדי לקבל מספרי הקצאה מאשרים את InvoLoops פעם אחת מהאזור האישי ב־gov.il. זה לוקח כשתי דקות ומתחדש כל 90 יום, ואנחנו מזכירים לכם לפני שזה פג.",
         },
         {
@@ -783,8 +968,8 @@ export const landingCopy = {
       ],
     },
     finalCta: {
-      title: "החשבונית הבאה שלכם יכולה לצאת בעוד שתי דקות.",
-      sub: "פותחים חשבון בחינם, ממלאים פרטי עסק, ומפיקים. בלי כרטיס אשראי.",
+      title: "החשבונית הבאה שלכם — במשפט אחד.",
+      sub: "חינם. רשומה ברשות המסים. בלי כרטיס אשראי.",
       primary: "פתחו חשבון בחינם",
       secondary: "דברו איתנו",
     },

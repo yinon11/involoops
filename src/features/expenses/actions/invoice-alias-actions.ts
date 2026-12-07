@@ -31,13 +31,10 @@ async function requireUserId(): Promise<string> {
  */
 const MAX_ATTEMPTS = 8;
 
-export async function claimInvoiceAliasAction(): Promise<
+export async function claimInvoiceAliasForUser(userId: string): Promise<
   | { ok: true; alias: string; alreadyExisted: boolean }
-  | { ok: false; error: string }
+  | { ok: false; error: "failed" | "exhausted" }
 > {
-  const dict = await getDictionary();
-  const userId = await requireUserId();
-
   const existing = await db
     .select({ alias: users.invoiceAlias })
     .from(users)
@@ -60,8 +57,6 @@ export async function claimInvoiceAliasAction(): Promise<
         .returning({ alias: users.invoiceAlias });
 
       if (updated[0]?.alias) {
-        revalidatePath("/settings");
-        revalidatePath("/invoices/upload");
         return { ok: true, alias: updated[0].alias, alreadyExisted: false };
       }
 
@@ -83,14 +78,34 @@ export async function claimInvoiceAliasAction(): Promise<
           ? String((err as { code: unknown }).code)
           : null;
       if (code !== "23505") {
-        console.error("[claimInvoiceAliasAction] unexpected error:", err);
-        return { ok: false, error: dict.errors.aliasClaimFailed };
+        console.error("[claimInvoiceAliasForUser] unexpected error:", err);
+        return { ok: false, error: "failed" };
       }
     }
   }
 
+  return { ok: false, error: "exhausted" };
+}
+
+export async function claimInvoiceAliasAction(): Promise<
+  | { ok: true; alias: string; alreadyExisted: boolean }
+  | { ok: false; error: string }
+> {
+  const dict = await getDictionary();
+  const userId = await requireUserId();
+  const result = await claimInvoiceAliasForUser(userId);
+  if (result.ok) {
+    if (!result.alreadyExisted) {
+      revalidatePath("/settings");
+      revalidatePath("/invoices/upload");
+    }
+    return result;
+  }
   return {
     ok: false,
-    error: dict.errors.aliasesExhausted,
+    error:
+      result.error === "exhausted"
+        ? dict.errors.aliasesExhausted
+        : dict.errors.aliasClaimFailed,
   };
 }

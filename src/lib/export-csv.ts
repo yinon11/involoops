@@ -1,11 +1,8 @@
-/** Client-side CSV from plain row objects. UTF-8 BOM for Excel compatibility. */
-function escapeCsvCell(value: unknown): string {
-  const s = String(value ?? "");
-  if (/[",\n\r]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
+/**
+ * Client-side CSV from plain row objects. UTF-8 BOM for Excel compatibility.
+ * Cells go through `csvCell`, which neutralises formula injection.
+ */
+import { csvCell as escapeCsvCell } from "./spreadsheet-safety";
 
 export function downloadRowsAsCsv(
   rows: readonly object[],

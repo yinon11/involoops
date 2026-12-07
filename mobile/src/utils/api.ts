@@ -1,6 +1,6 @@
 import { clearSession, loadSession, saveSession, type Session, type SessionUser } from "@/utils/session";
 
-export const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "https://sandbox.involoops.com").replace(/\/$/, "");
+export const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "https://involoops.com").replace(/\/$/, "");
 
 export class ApiProblem extends Error {
   status: number;
@@ -59,6 +59,32 @@ async function readProblem(response: Response): Promise<ApiProblem> {
     // Non-JSON error body.
   }
   return new ApiProblem(title, response.status, code, meta);
+}
+
+export type GoogleSignInConfig =
+  | { enabled: false }
+  | { enabled: true; client_id: string; redirect_uri: string };
+
+export async function loginWithGoogleCode(input: {
+  code: string;
+  codeVerifier: string;
+  locale: "en" | "he";
+}): Promise<Session> {
+  const response = await fetch(apiUrl("/api/v1/auth/google"), {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      code: input.code,
+      code_verifier: input.codeVerifier,
+      device_name: "InvoLoops phone",
+      locale: input.locale,
+    }),
+  });
+  if (!response.ok) throw await readProblem(response);
+  const body = (await response.json()) as TokenResponse;
+  const session = sessionFromTokens(body, null);
+  await saveSession(session);
+  return session;
 }
 
 export async function login(input: {

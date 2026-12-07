@@ -1,3 +1,5 @@
+import { isDisposableEmail } from "@/lib/email/disposable";
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import NextAuth from "next-auth";
 import type { User } from "next-auth";
 import { decode } from "next-auth/jwt";
@@ -419,6 +421,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
+    async signIn({ user, account }) {
+      if (isBlockedAccount(user?.id)) return false;
+      // A first Google sign-in creates an account: refuse a temporary address
+      // then. Accounts that already exist keep signing in.
+      if (account?.provider === "google" && isDisposableEmail(user?.email)) {
+        const existing = await db.query.users.findFirst({
+          where: eq(users.email, user.email!),
+          columns: { id: true },
+        });
+        if (!existing) return false;
+      }
+      return true;
+    },
     // Keep session callback Edge-safe: middleware calls /session and must not run Postgres here.
     async session({ session, token }) {
       if (token.sub) {
@@ -447,6 +462,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
     async jwt({ token, user, trigger }) {
+      // Returning null ends the session, including one issued before the block.
+      if (
+        isBlockedAccount(user?.id ?? token.sub) ||
+        isBlockedAccount((token.originator as { id?: string } | null)?.id)
+      ) {
+        return null;
+      }
       // Sign-in events: `user` is the object returned from authorize().
       if (user?.id) {
         token.sub = user.id;

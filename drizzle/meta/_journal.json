@@ -414,6 +414,104 @@
       "when": 1792401000000,
       "tag": "0058_google_email_verified",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1792501000000,
+      "tag": "0059_quotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1792601000000,
+      "tag": "0060_drop_quotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1792601100000,
+      "tag": "0061_default_template_look",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792601200000,
+      "tag": "0062_invoice_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1792601300000,
+      "tag": "0063_payment_provider_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1792601400000,
+      "tag": "0064_payment_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1792601500000,
+      "tag": "0065_payment_issuance",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1792601600000,
+      "tag": "0066_bcc_account_on_invoice_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1792601700000,
+      "tag": "0067_get_started_hidden_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1792601750000,
+      "tag": "0068_document_created_via",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1792601800000,
+      "tag": "0069_exclude_from_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1792601850000,
+      "tag": "0070_customer_import_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1792601900000,
+      "tag": "0071_template_font",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1792601950000,
+      "tag": "0072_error_events",
+      "breakpoints": true
     }
   ]
 }

@@ -14,7 +14,8 @@ import { ChevronDown } from "lucide-react";
  * Client Components"), and doing so 500s the whole page.
  *
  * Open/closed is seeded from the route: the section containing the current
- * page starts open, the rest start closed. Voice navigation can expand every
+ * page starts open, and so does any section marked `defaultOpen`; the rest
+ * start closed. Voice navigation can expand every
  * section so menu items stay clickable.
  */
 export function SidebarSection({
@@ -23,6 +24,7 @@ export function SidebarSection({
   icon,
   itemHrefs,
   badgeTotal = 0,
+  defaultOpen = false,
   children,
 }: {
   heading: string;
@@ -31,6 +33,8 @@ export function SidebarSection({
   /** Hrefs of the rows inside, used only to decide the default open state. */
   itemHrefs: readonly string[];
   badgeTotal?: number;
+  /** Open on first render regardless of the route (Income, Expenses). */
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -38,7 +42,7 @@ export function SidebarSection({
   const containsActive = itemHrefs.some(
     (href) => pathname === href || pathname.startsWith(`${href}/`),
   );
-  const [open, setOpen] = useState(containsActive);
+  const [open, setOpen] = useState(containsActive || defaultOpen);
   const showBadge = !open && badgeTotal > 0;
 
   // Navigating into a section opens it; the user can still collapse it

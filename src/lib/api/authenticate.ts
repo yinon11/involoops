@@ -1,3 +1,4 @@
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import type { NextRequest } from "next/server";
 import { db } from "@/db";
 import { apiKeys, users, type ApiKeyRow } from "@/db/schema";
@@ -11,12 +12,13 @@ import {
 } from "./key-format";
 import {
   enforceApiKeyLimits,
-  enforceAuthFailureBrake,
+  checkAuthFailureBrake,
+  recordAuthFailure,
   rateLimitHeaders,
   type ApiKeyRateLimitDecision,
 } from "./rate-limit";
 import { clientIpFromRequest } from "@/lib/rate-limit";
-import type { Scope } from "./scopes";
+import { needsLiveKey, type Scope } from "./scopes";
 import {
   authenticateDeviceAccess,
   isDeviceAccessToken,
@@ -95,7 +97,7 @@ export async function authenticateApiKey(opts: {
   // amplify load by generating misses. Triggered by failed validations
   // *of the same publicId* — a wrong key with a random publicId never piles
   // on someone else's bucket.
-  const brake = await enforceAuthFailureBrake(parsed.publicId);
+  const brake = await checkAuthFailureBrake(parsed.publicId);
   if (!brake.ok) {
     throw apiErrors.rateLimited(
       brake.retryAfter,
@@ -105,21 +107,26 @@ export async function authenticateApiKey(opts: {
 
   const row = await loadKeyByPublicId(parsed.publicId);
   if (!row) {
+    await recordAuthFailure(parsed.publicId);
     throw apiErrors.invalidKey();
   }
   if (row.revokedAt) {
+    await recordAuthFailure(parsed.publicId);
     throw apiErrors.invalidKey();
   }
   if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+    await recordAuthFailure(parsed.publicId);
     throw apiErrors.expiredKey();
   }
   if (row.mode !== parsed.mode) {
     // Mode prefix in the token must match the row.
+    await recordAuthFailure(parsed.publicId);
     throw apiErrors.invalidKey();
   }
 
   const candidate = hashSecret(parsed.secret);
   if (!secretMatches(row.secretHash, candidate)) {
+    await recordAuthFailure(parsed.publicId);
     throw apiErrors.invalidKey();
   }
 
@@ -128,6 +135,9 @@ export async function authenticateApiKey(opts: {
     if (!scopes.includes(need)) {
       throw apiErrors.missingScope([...required], scopes);
     }
+  }
+  if (row.mode === "test" && needsLiveKey(required)) {
+    throw apiErrors.liveModeRequired();
   }
 
   const rateLimit = await enforceApiKeyLimits(row.id);
@@ -145,7 +155,7 @@ export async function authenticateApiKey(opts: {
   }
 
   const userRow = await loadUser(row.userId);
-  if (!userRow) {
+  if (!userRow || isBlockedAccount(userRow.id)) {
     throw apiErrors.invalidKey();
   }
 

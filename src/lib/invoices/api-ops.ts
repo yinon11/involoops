@@ -1,10 +1,16 @@
 import { db } from "@/db";
 import { auditLog, invoices, periods, vendors } from "@/db/schema";
+import type { InvoiceSource } from "@/db/schema/invoices";
 import { and, desc, eq, lt, or, sql } from "drizzle-orm";
 import { ApiError } from "@/lib/api/errors";
 import type { ParsedCursor } from "@/lib/api/pagination";
 import { sanitizePostgresText } from "@/lib/utils";
 import { mintExpenseFileUrl } from "@/lib/invoices/file-link";
+import {
+  EXPENSE_CATEGORY_MAX_LENGTH,
+  normalizeExpenseCategory,
+  type ExpenseCategoryKey,
+} from "@/lib/invoices/expense-category";
 
 const STATUSES = ["processing", "pending", "approved", "rejected"] as const;
 type InvoiceStatus = (typeof STATUSES)[number];
@@ -32,10 +38,22 @@ export interface ExpenseRecord {
   vat_amount: string | null;
   amount_without_vat: string | null;
   description: string | null;
+  /** Free-text label from the extractor; null when it could not classify. */
+  expense_category: string | null;
+  /** `expense_category` folded into the fixed key set. Null iff the label is. */
+  expense_category_key: ExpenseCategoryKey | null;
+  /**
+   * How the document reached the account. `"unknown"` for rows that predate
+   * the column and could not be attributed — never null, so clients can
+   * switch on it without a null branch.
+   */
+  source: InvoiceSource | "unknown";
   extraction_confidence: string | null;
   rejection_reason: string | null;
   file_name: string | null;
   preview_url: string | null;
+  /** True once someone marked this document as handed to the accountant. */
+  sent_to_accountant: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -62,10 +80,14 @@ function serialize(
     vat_amount: row.vatAmount,
     amount_without_vat: row.amountWithoutVat,
     description: row.description,
+    expense_category: row.expenseCategory,
+    expense_category_key: normalizeExpenseCategory(row.expenseCategory),
+    source: row.source ?? "unknown",
     extraction_confidence: row.extractionConfidence,
     rejection_reason: row.rejectionReason,
     file_name: row.fileName,
     preview_url: preview?.url ?? null,
+    sent_to_accountant: row.sentToAccountantAt != null,
     created_at: (row.createdAt ?? new Date()).toISOString(),
     updated_at: (row.updatedAt ?? row.createdAt ?? new Date()).toISOString(),
   };
@@ -141,6 +163,7 @@ export async function patchExpenseForApi(
     vat_amount?: string | null;
     amount_without_vat?: string | null;
     description?: string | null;
+    expense_category?: string | null;
   },
 ) {
   const row = await loadOwned(userId, id);
@@ -167,6 +190,15 @@ export async function patchExpenseForApi(
     update.amountWithoutVat = blankToNull(patch.amount_without_vat);
   }
   if (patch.description !== undefined) update.description = blankToNull(patch.description);
+  if (patch.expense_category !== undefined) {
+    // Same cap the extractor applies, so a hand-set label and an extracted
+    // one are the same kind of value.
+    update.expenseCategory =
+      blankToNull(sanitizePostgresText(patch.expense_category))?.slice(
+        0,
+        EXPENSE_CATEGORY_MAX_LENGTH,
+      ) ?? null;
+  }
 
   if (patch.vendor_name !== undefined) {
     const name = sanitizePostgresText(patch.vendor_name)?.trim() ?? "";
@@ -338,4 +370,20 @@ async function findOrCreateVendor(userId: string, name: string): Promise<string>
     if (again) return again.id;
     throw err;
   }
+}
+
+/** Mark or clear "handed to the accountant". Any status, unlike a field correction. */
+export async function setExpenseSharedWithAccountant(
+  userId: string,
+  id: string,
+  shared: boolean,
+) {
+  const row = await loadOwned(userId, id);
+  if (!row) return null;
+  const now = new Date();
+  await db
+    .update(invoices)
+    .set({ sentToAccountantAt: shared ? now : null, updatedAt: now })
+    .where(and(eq(invoices.id, id), eq(invoices.userId, userId)));
+  return getExpenseForApi(userId, id);
 }
