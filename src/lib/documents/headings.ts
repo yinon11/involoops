@@ -10,7 +10,7 @@ import type { DocumentType } from "@/lib/documents/types";
  * TAX_INVOICE_RECEIPT     → חשבונית מס / קבלה
  * RECEIPT                 → קבלה
  * CREDIT_INVOICE          → חשבונית זיכוי
- * PROFORMA                → חשבונית פרופורמה (not a tax document;
+ * PROFORMA                → חשבון עסקה (not a tax document;
  *                           legally optional, still labelled)
  * DELIVERY_NOTE           → תעודת משלוח
  */
@@ -19,7 +19,7 @@ export const DOC_HEADING_HE: Record<DocumentType, string> = {
   TAX_INVOICE_RECEIPT: "חשבונית מס / קבלה",
   RECEIPT: "קבלה",
   CREDIT_INVOICE: "חשבונית זיכוי",
-  PROFORMA: "חשבונית פרופורמה",
+  PROFORMA: "חשבון עסקה",
   DELIVERY_NOTE: "תעודת משלוח",
 };
 
