@@ -13,7 +13,14 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 COPY package.json package-lock.json ./
 # dotenv is a production dependency so DB seed scripts (import "dotenv/config") work
 # when node_modules is installed with devDependencies omitted (e.g. npm ci --omit=dev).
-RUN npm ci
+# A fresh server's first install downloads ~1 GB from the npm registry; one
+# dropped connection (ECONNRESET) used to fail the whole install. npm retries
+# individual fetches, and the whole install is retried twice on top.
+RUN npm config set fetch-retries 5 \
+ && npm config set fetch-retry-mintimeout 20000 \
+ && npm config set fetch-retry-maxtimeout 120000 \
+ && (npm ci || { echo "npm ci failed, retrying in 15s"; sleep 15; npm ci; } \
+            || { echo "npm ci failed, retrying in 60s"; sleep 60; npm ci; })
 
 COPY . .
 

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { impersonateUserAction } from "@/actions/admin-impersonate-actions";
 import { setUserExcludeFromStatsAction } from "@/actions/admin-stats-exclusion-actions";
@@ -323,11 +324,26 @@ export function UserAnalyticsTable({ rows, currentAdminId }: Props) {
                 const overQuota = usageRatio >= 1;
                 const nearQuota = !overQuota && usageRatio >= 0.8;
                 return (
-                  <TableRow key={u.id}>
+                  <TableRow
+                    key={u.id}
+                    className={cn(
+                      u.suspended &&
+                        "bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60",
+                    )}
+                  >
                     <TableCell className="max-w-[260px]">
                       <div className="flex flex-col">
                         <span className="flex items-center gap-2 font-medium">
                           <span className="truncate">{u.name ?? u.email}</span>
+                          {u.suspended && (
+                            <Badge
+                              variant="destructive"
+                              className="shrink-0"
+                              title="Blocked: cannot sign in, use the API or send email. Data is kept."
+                            >
+                              suspended
+                            </Badge>
+                          )}
                           {u.isAdmin && (
                             <Badge variant="secondary" className="shrink-0">
                               admin

@@ -35,6 +35,11 @@ export function BusinessDetail({ data, tab }: { data: BusinessDetailData; tab: B
           <h1 dir="auto" className="text-xl font-semibold tracking-tight">
             {b.name}
           </h1>
+          {b.suspended && (
+            <span title={t.businesses.suspendedHint}>
+              <StatusBadge status="suspended" label={t.status.suspended} />
+            </span>
+          )}
           <StatusBadge {...subBadge(b.subStatus, t)} />
           {b.plan && <Pill>{b.plan}</Pill>}
           {b.deletionScheduledFor && (

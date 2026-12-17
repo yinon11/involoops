@@ -120,6 +120,7 @@ Do not duplicate the full list here—**`.env.example`** is authoritative. Group
 ## Security-sensitive areas
 
 - **Email to an address a user chose** — call `guardUserEmailSend` (`src/lib/email/send-guard.ts`) right before sending, with the user-written text. It limits volume per account, per document and for all accounts together, and refuses links to other sites. The sandbox sends no mail at all (`OUTBOUND_EMAIL=off` in `docker-compose.sandbox.yml`). It also refuses requests from outside Israel unless the account has the `email_outside_israel` grant (Admin > Users). Invoice email is currently switched off entirely (`INVOICE_EMAIL_ENABLED` in `send-limits.ts`). Added after two accounts sent about 69,000 phishing emails through invoice sending (November 2026).
+- **A business's own invoice email text** — `outbound_email_templates`, one row per account per document language, edited at `/creator/template`. Read it only through `src/lib/outbound/invoice-email-template.ts`. Auto-send mails it with nobody reading it first, so the save action refuses outside links and unknown `{placeholders}` (`invoice-email-template-rules.ts`), and `guardUserEmailSend` still checks the rendered text at send time. Keep both.
 - **Stripe webhook** — verify signature with `STRIPE_WEBHOOK_SECRET`.
 - **Gmail webhook** — Pub/Sub OIDC audience (`GMAIL_PUBSUB_AUDIENCE`).
 - **Cron** — require `Authorization: Bearer <CRON_SECRET>`.

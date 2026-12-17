@@ -67,6 +67,7 @@ import { displayDocumentNumber } from "@/lib/documents/display-number";
 import { findVoluntaryAllocationRefusal } from "@/lib/outbound/operations";
 import { printedCustomerEmail } from "@/lib/outbound/printed-customer-email";
 import { buildTemplateConfig } from "@/lib/templates/business-config";
+import { getSavedInvoiceEmailTemplates } from "@/lib/outbound/invoice-email-template";
 import type { OutboundLineItem } from "@/db/schema/outbound-invoices";
 
 export default async function OutboundInvoiceDetailPage({
@@ -208,6 +209,9 @@ export default async function OutboundInvoiceDetailPage({
       data.documentType === "DELIVERY_NOTE") &&
     (data.status === "issued" || data.status === "sent") &&
     linkedTaxInvoiceCount === 0;
+
+  // Prefills the send dialog with the business's own email text, if any.
+  const emailTemplates = await getSavedInvoiceEmailTemplates(session.user.id);
 
   const [timeline, dict, signatureRow, issuerEntity, creditParentRow, creditHistoryRows] =
     await Promise.all([
@@ -542,6 +546,7 @@ export default async function OutboundInvoiceDetailPage({
         canIssueReceipt={canIssueReceipt}
         canConvertToInvoice={canConvertToInvoice}
         shaamStatus={data.shaamStatus}
+        emailTemplates={emailTemplates}
         shaamReview={{
           allocationNumber: data.allocationNumber,
           submittedAt: data.shaamSubmittedAt?.toISOString() ?? null,

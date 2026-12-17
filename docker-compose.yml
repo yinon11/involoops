@@ -34,11 +34,13 @@ services:
       timeout: 5s
       retries: 15
   minio:
-    # The upstream images are gone from Docker Hub (2026-09-11) and quay.io;
-    # this tag exists only in the local cache / the rescue tar.gz. The build
-    # stanza recreates it from source — see docker/minio/Dockerfile. Compose
-    # prefers the cached image; `docker compose build minio` rebuilds.
-    image: minio/minio:latest
+    # The upstream images are gone from Docker Hub (2026-09-11) and quay.io.
+    # This is our own unofficial build of the same release, from MinIO's AGPL
+    # source (docker/minio/Dockerfile), published publicly by
+    # .github/workflows/minio-images.yml. If the pull fails, compose falls
+    # back to the build stanza and compiles it here (slow, but no registry
+    # needed). The tag must match MINIO_RELEASE in the Dockerfile.
+    image: ghcr.io/yinon11/involoops-minio:RELEASE.2025-09-07T16-13-09Z
     build:
       context: docker/minio
       target: minio
@@ -61,9 +63,9 @@ services:
       - "127.0.0.1:9106:9001"
 
   minio-init:
-    # Same situation as the minio service: unpullable upstream tag, rebuilt
-    # from source via docker/minio/Dockerfile.
-    image: minio/mc:latest
+    # Same as the minio service: our published build, source build as the
+    # fallback. The tag must match MC_RELEASE in docker/minio/Dockerfile.
+    image: ghcr.io/yinon11/involoops-mc:RELEASE.2025-08-13T08-35-41Z
     build:
       context: docker/minio
       target: mc

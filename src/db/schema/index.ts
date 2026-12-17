@@ -26,6 +26,7 @@ export * from "./inbound-email-log";
 export * from "./customers";
 export * from "./customer-import-jobs";
 export * from "./invoice-templates";
+export * from "./outbound-email-templates";
 export * from "./business-entities";
 export * from "./business-entity-members";
 export * from "./rbac-denials";

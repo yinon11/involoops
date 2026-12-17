@@ -57,8 +57,8 @@ import { assessCashCeiling } from "@/lib/documents/cash-ceiling";
 import { invoiceContentLimitMessage } from "@/lib/documents/invoice-limits";
 import { buildIssuerIdentityFromEntity } from "@/lib/documents/issuer-identity";
 import { appendAuditEntry } from "@/lib/audit/append";
-import { dictionaries } from "@/lib/i18n/dictionaries";
-import { format } from "@/lib/i18n/format";
+import { resolveInvoiceEmailCopy } from "@/lib/outbound/invoice-email-template";
+import { invoiceEmailLocaleFor } from "@/lib/outbound/invoice-email-template-rules";
 import { diffFields } from "@/lib/audit/helpers";
 import { getBusinessEntityForUser } from "@/lib/rbac/current-business-entity";
 import { requirePermission } from "@/lib/rbac/authorize";
@@ -2089,15 +2089,16 @@ async function maybeAutoSendAfterIssue(args: {
     return { outcome: "no_email" };
   }
 
-  const locale = args.language === "en" ? "en" : "he";
-  const template = dictionaries[locale].outbound.sendModal;
-  const vars = {
-    number: args.formattedNumber,
-    business: args.businessName,
-    customer: customer.name,
-  };
-  const subject = format(template.defaultSubject, vars);
-  const body = format(template.defaultBody, vars);
+  // The business's saved text for this language, or the app default.
+  const { subject, body } = await resolveInvoiceEmailCopy(
+    args.caller.userId,
+    invoiceEmailLocaleFor(args.language),
+    {
+      number: args.formattedNumber,
+      business: args.businessName,
+      customer: customer.name,
+    },
+  );
   const sent = await sendOutboundInvoiceByEmailOp(args.caller, {
     invoiceId: args.invoiceId,
     to,

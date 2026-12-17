@@ -10,6 +10,10 @@ import {
 import { resolveTemplateLogo } from "@/lib/templates/logo";
 import { getDictionary } from "@/lib/i18n/server";
 import { TemplateSettingsCard } from "@/components/settings/template-settings-card";
+import { InvoiceEmailTemplateCard } from "@/features/generator/components/templates/invoice-email-template-card";
+import { getSavedInvoiceEmailTemplates } from "@/lib/outbound/invoice-email-template";
+import { invoiceEmailLocaleFor } from "@/lib/outbound/invoice-email-template-rules";
+import { dictionaries } from "@/lib/i18n/dictionaries";
 
 export const metadata = {
   title: "Invoice template | InvoLoops Studio",
@@ -25,12 +29,15 @@ export default async function CreatorTemplatePage() {
   await requireGeneratorAccess();
 
   const session = await auth();
-  const [defaultTemplate, dict, businessEntity] = await Promise.all([
+  const [defaultTemplate, dict, businessEntity, savedEmailTemplates] = await Promise.all([
     getDefaultTemplate().catch(() => null),
     getDictionary(),
     session?.user?.id
       ? getBusinessEntityForUserOrNull(session.user.id)
       : Promise.resolve(null),
+    session?.user?.id
+      ? getSavedInvoiceEmailTemplates(session.user.id)
+      : Promise.resolve({}),
   ]);
 
   // The editor previews the *real* issuer identity rather than the
@@ -96,6 +103,22 @@ export default async function CreatorTemplatePage() {
               }
             : null
         }
+      />
+
+      <InvoiceEmailTemplateCard
+        saved={savedEmailTemplates}
+        defaults={{
+          he: {
+            subject: dictionaries.he.outbound.sendModal.defaultSubject,
+            body: dictionaries.he.outbound.sendModal.defaultBody,
+          },
+          en: {
+            subject: dictionaries.en.outbound.sendModal.defaultSubject,
+            body: dictionaries.en.outbound.sendModal.defaultBody,
+          },
+        }}
+        businessName={identity.name}
+        initialLocale={invoiceEmailLocaleFor(defaultTemplate?.defaultLanguage)}
       />
     </div>
   );

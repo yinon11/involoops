@@ -48,6 +48,7 @@ export function DataTable<T>({
   columns,
   getRowId,
   onRowClick,
+  rowClassName,
   bulkActions,
   toolbar,
   pageSize = 25,
@@ -61,6 +62,8 @@ export function DataTable<T>({
   columns: ColumnDef<T, unknown>[];
   getRowId: (row: T) => string;
   onRowClick?: (row: T) => void;
+  /** Extra classes for a row, e.g. to tint rows that need attention. */
+  rowClassName?: (row: T) => string | undefined;
   bulkActions?: BulkAction<T>[];
   toolbar?: ReactNode;
   pageSize?: number;
@@ -284,6 +287,7 @@ export function DataTable<T>({
                     "group",
                     onRowClick && "cursor-pointer",
                     "hover:bg-ac-hover data-[selected]:bg-ac-accent-soft",
+                    rowClassName?.(row.original),
                   )}
                 >
                   {row.getVisibleCells().map((cell) => (

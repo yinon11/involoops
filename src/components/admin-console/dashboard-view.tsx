@@ -31,6 +31,7 @@ export function DashboardView({
   const [range, setRange] = useState<RangeKey>("d30");
   const [volTable, setVolTable] = useState(false);
   const [signTable, setSignTable] = useState(false);
+  const [custTable, setCustTable] = useState(false);
 
   return (
     <>
@@ -40,7 +41,7 @@ export function DashboardView({
         actions={<RangeSwitch value={range} onChange={setRange} />}
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {kpis[range].map((k) => (
           <KpiCard key={k.key} kpi={k} />
         ))}
@@ -67,7 +68,7 @@ export function DashboardView({
         <AttentionCard items={attention} />
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader
             title={t.dashboard.signupsTitle}
@@ -76,6 +77,22 @@ export function DashboardView({
           />
           <div className="px-3 pb-3">
             <DailyBars data={daily} dataKey="signups" label={t.dashboard.signupsTitle} table={signTable} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader
+            title={t.dashboard.customersTitle}
+            sub={t.dashboard.customersSub}
+            action={<ChartTableToggle table={custTable} onToggle={() => setCustTable((v) => !v)} />}
+          />
+          <div className="px-3 pb-3">
+            <TwoLineChart
+              data={daily}
+              table={custTable}
+              height={160}
+              fromZero={false}
+              series={[{ key: "customers", label: t.dashboard.customersTitle, color: "s1" }]}
+            />
           </div>
         </Card>
         <AiSplitCard {...aiSplit} />

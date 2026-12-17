@@ -10,9 +10,9 @@ import { useAC } from "./context";
 import { DataTable } from "./data-table";
 import { AcButton, Num, PageHeader, Pill, StatusBadge } from "./ui";
 import { Sparkline } from "./charts";
-import { itaBadge, subBadge } from "./status-maps";
+import { itaBadge } from "./status-maps";
 
-const VIEWS = ["all", "atRisk", "itaIssues", "newThisMonth"] as const;
+const VIEWS = ["all", "atRisk", "itaIssues", "newThisMonth", "suspended"] as const;
 type View = (typeof VIEWS)[number];
 const DAY = 86_400_000;
 
@@ -25,10 +25,8 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
   const q = params.get("q") ?? "";
   const view = (VIEWS as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : "all";
   const plan = params.get("plan") ?? "";
-  const status = params.get("status") ?? "";
 
   const plans = useMemo(() => [...new Set(rows.map((b) => b.plan).filter((p): p is string => !!p))].sort(), [rows]);
-  const statuses = useMemo(() => [...new Set(rows.map((b) => b.subStatus))].sort(), [rows]);
 
   /** Filters live in the URL: shareable, back-button safe, and a saved view is just a link. */
   const setParam = (k: string, v: string) => {
@@ -43,13 +41,13 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
     return rows.filter((b) => {
       if (needle && ![b.name, b.taxId ?? "", b.ownerEmail, b.ownerName ?? ""].some((s) => s.toLowerCase().includes(needle))) return false;
       if (plan && b.plan !== plan) return false;
-      if (status && b.subStatus !== status) return false;
       if (view === "atRisk" && !b.atRisk) return false;
       if (view === "itaIssues" && !(b.ita === "expired" || b.ita === "error" || b.ita === "notConnected")) return false;
+      if (view === "suspended" && !b.suspended) return false;
       if (view === "newThisMonth" && (b.signupAt == null || now - b.signupAt > 30 * DAY)) return false;
       return true;
     });
-  }, [rows, q, plan, status, view, now]);
+  }, [rows, q, plan, view, now]);
 
   const columns = useMemo<ColumnDef<BusinessRow, unknown>[]>(
     () => [
@@ -77,12 +75,18 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
       },
       {
         id: "status",
-        accessorKey: "subStatus",
+        accessorFn: (b) => (b.suspended ? 0 : 1),
         header: t.businesses.cols.status,
-        meta: { label: t.businesses.cols.status, csv: (b) => b.subStatus },
+        meta: { label: t.businesses.cols.status, csv: (b) => (b.suspended ? "suspended" : "active") },
         cell: ({ row: { original: b } }) => (
           <span className="flex items-center gap-1">
-            <StatusBadge {...subBadge(b.subStatus, t)} />
+            {b.suspended ? (
+              <span title={t.businesses.suspendedHint}>
+                <StatusBadge status="suspended" label={t.status.suspended} />
+              </span>
+            ) : (
+              <StatusBadge status="success" label={t.status.active} />
+            )}
             {b.deletionScheduledFor && <StatusBadge status="suspended" label={t.business.overview.deletion} />}
           </span>
         ),
@@ -154,7 +158,7 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
   );
 
   const select = "h-8 rounded-md border border-ac-border bg-ac-surface px-2 text-[13px] text-ac-text";
-  const hasFilters = !!(q || plan || status || view !== "all");
+  const hasFilters = !!(q || plan || view !== "all");
 
   return (
     <>
@@ -182,6 +186,7 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
         columns={columns}
         getRowId={(b) => b.id}
         onRowClick={(b) => router.push(`/admin/businesses/${b.id}`)}
+        rowClassName={(b) => (b.suspended ? "bg-ac-danger-bg text-ac-danger-fg hover:bg-ac-danger-bg" : undefined)}
         csvName="businesses"
         initialHidden={["country", "taxId"]}
         emptyAction={
@@ -208,14 +213,6 @@ export function BusinessesView({ rows }: { rows: BusinessRow[] }) {
               {plans.map((p) => (
                 <option key={p} value={p}>
                   {p}
-                </option>
-              ))}
-            </select>
-            <select aria-label={t.businesses.filters.status} value={status} onChange={(e) => setParam("status", e.target.value)} className={select}>
-              <option value="">{t.businesses.filters.status}: {t.businesses.filters.all}</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {subBadge(s, t).label}
                 </option>
               ))}
             </select>

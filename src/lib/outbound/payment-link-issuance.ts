@@ -18,8 +18,7 @@ import { InvoicePaymentValidationError } from "@/lib/documents/payments";
 import { IssuerNotReadyError } from "@/lib/business-entity/identity";
 import { appendAuditEntry } from "@/lib/audit/append";
 import { israelDateString } from "@/lib/datetime/today";
-import { dictionaries } from "@/lib/i18n/dictionaries";
-import { format } from "@/lib/i18n/format";
+import { resolveInvoiceEmailCopy } from "@/lib/outbound/invoice-email-template";
 import { splitVatInclusive } from "@/lib/payments/money";
 import { PAYMENT_PROVIDERS, isPaymentProviderId } from "@/lib/payments/registry";
 import {
@@ -682,14 +681,12 @@ async function deliver(p: {
     };
   }
 
-  const S = dictionaries[p.locale].outbound.sendModal;
-  const vars = {
+  // The seller's saved text for the link's language, or the app default.
+  const { subject, body } = await resolveInvoiceEmailCopy(p.caller.userId, p.locale, {
     number: p.formattedNumber ?? "",
     business: p.business,
     customer: p.payerName ?? "",
-  };
-  const subject = format(S.defaultSubject, vars);
-  const body = format(S.defaultBody, vars);
+  });
 
   const sent = await p.port.send(p.caller, { invoiceId: p.invoiceId, to, subject, body });
   if (sent.success) return { outcome: "sent", code: null, note: null };

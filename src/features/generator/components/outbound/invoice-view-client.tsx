@@ -40,6 +40,10 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/client";
 import { writeStoredDocLanguage } from "@/lib/documents/doc-language";
 import { format } from "@/lib/i18n";
+import {
+  invoiceEmailLocaleFor,
+  type SavedInvoiceEmailTemplates,
+} from "@/lib/outbound/invoice-email-template-rules";
 import { RAISE_LIMIT_CONTACT_EMAIL } from "@/lib/outbound/daily-limit-contact";
 import {
   displayDocumentNumber,
@@ -103,6 +107,11 @@ interface InvoiceViewClientProps {
   canConvertToInvoice?: boolean;
   /** Current SHAAM status for the unified chip (if the document has one). */
   shaamStatus?: ShaamStatus;
+  /**
+   * The business's saved invoice email text per document language. A
+   * language with none saved falls back to the app default.
+   */
+  emailTemplates?: SavedInvoiceEmailTemplates;
   /**
    * Enough of the last Tax Authority answer to reopen the refusal options
    * after the dialog has been closed.
@@ -196,6 +205,7 @@ export function InvoiceViewClient({
   canIssueReceipt = false,
   canConvertToInvoice = false,
   shaamStatus,
+  emailTemplates,
   shaamReview = null,
   itaGate,
   customerTaxIdBlock = null,
@@ -350,17 +360,25 @@ export function InvoiceViewClient({
     });
   }
 
+  // The business's saved email text for this document's language, when it
+  // has one; otherwise the app default in the language of the screen.
+  const savedEmailCopy =
+    emailTemplates?.[invoiceEmailLocaleFor(previewInvoice.language)] ?? null;
+
   function buildDefaultSubject(number = shownNumber): string {
-    return dict.outbound.sendModal.defaultSubject
-      .replace("{number}", number)
-      .replace("{business}", config.businessName ?? "");
+    return format(savedEmailCopy?.subject ?? dict.outbound.sendModal.defaultSubject, {
+      number,
+      business: config.businessName ?? "",
+      customer: invoice.customerName ?? "",
+    });
   }
 
   function buildDefaultBody(number = shownNumber): string {
-    return dict.outbound.sendModal.defaultBody
-      .replace("{customer}", invoice.customerName ?? "")
-      .replace("{number}", number)
-      .replace("{business}", config.businessName ?? "");
+    return format(savedEmailCopy?.body ?? dict.outbound.sendModal.defaultBody, {
+      number,
+      business: config.businessName ?? "",
+      customer: invoice.customerName ?? "",
+    });
   }
 
   function noteIssuedDelivery(autoSend: {

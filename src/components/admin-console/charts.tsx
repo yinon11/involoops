@@ -117,11 +117,14 @@ export function TwoLineChart<K extends string>({
   series,
   height = 220,
   table,
+  fromZero = true,
 }: {
   data: ({ date: number } & Record<K, number>)[];
   series: SeriesDef<K>[];
   height?: number;
   table: boolean;
+  /** false: fit the y-axis to the data, for totals that move little day to day. */
+  fromZero?: boolean;
 }) {
   const c = useChartColors();
   const { f, t, tag } = useAC();
@@ -155,7 +158,7 @@ export function TwoLineChart<K extends string>({
               tickLine={false}
               minTickGap={32}
             />
-            <YAxis tick={{ fontSize: 11, fill: c.axis }} axisLine={false} tickLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => f.compact(v)} />
+            <YAxis tick={{ fontSize: 11, fill: c.axis }} axisLine={false} tickLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => f.compact(v)} domain={fromZero ? undefined : ["dataMin", "dataMax"]} />
             <Tooltip
               cursor={{ stroke: c.axis, strokeWidth: 1 }}
               content={(p) => <ChartTooltip {...(p as unknown as TooltipContentProps<number, string>)} labelFormat={short} />}

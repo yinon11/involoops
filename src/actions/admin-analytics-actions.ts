@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { isUserAdmin } from "@/lib/is-user-admin";
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 import {
   users,
   invoices,
@@ -27,6 +28,8 @@ export interface AdminAnalyticsUserRow {
   name: string | null;
   companyName: string | null;
   isAdmin: boolean;
+  /** Listed in `src/lib/auth/blocked-accounts.ts`: cannot sign in, use the API or send email. */
+  suspended: boolean;
   /** Internal account (ours or a test): shown here, left out of every stat. */
   excludeFromStats: boolean;
   /** An admin let this account send email from outside Israel. */
@@ -292,6 +295,7 @@ export async function getAdminUserAnalytics(): Promise<AdminAnalyticsData | null
       name: u.name,
       companyName: u.companyName,
       isAdmin: u.isAdmin,
+      suspended: isBlockedAccount(u.id),
       excludeFromStats: u.excludeFromStats,
       emailAbroad: emailAbroad.has(u.id),
       issuingTier: issuingTier.get(u.id)?.id ?? "auto",

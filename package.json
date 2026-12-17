@@ -10,13 +10,13 @@
     "lint": "eslint",
     "db:seed-company": "npx tsx scripts/seed-company-users.ts",
     "oauth:gen-jwks": "tsx src/lib/oauth/gen-jwks.ts",
-    "test:email-limits": "node --import tsx --test src/lib/email/send-limits.test.ts src/lib/email/sender-country.test.ts src/lib/email/disposable.test.ts src/lib/email/intake-reply-policy.test.ts src/lib/email/sns-verify.test.ts src/lib/http/client-ip.test.ts",
+    "test:email-limits": "node --import tsx --test src/lib/email/send-limits.test.ts src/lib/email/sender-country.test.ts src/lib/email/disposable.test.ts src/lib/email/intake-reply-policy.test.ts src/lib/email/sns-verify.test.ts src/lib/http/client-ip.test.ts src/lib/outbound/invoice-email-template-rules.test.ts",
     "test:oauth-jwks": "node --test src/lib/oauth/jwks.test.ts",
     "test:customer-import": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/lib/customers/import/import.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",
-    "@auth/drizzle-adapter": "^1.11.1",
+    "@auth/drizzle-adapter": "^1.11.3",
     "@aws-sdk/client-s3": "^3.1024.0",
     "@aws-sdk/client-sesv2": "^3.1024.0",
     "@aws-sdk/s3-request-presigner": "^3.1024.0",
@@ -56,8 +56,8 @@
     "iconv-lite": "^0.7.2",
     "jszip": "^3.10.1",
     "lucide-react": "^1.7.0",
-    "next": "16.2.2",
-    "next-auth": "^5.0.0-beta.30",
+    "next": "16.5.1",
+    "next-auth": "^5.0.0-beta.32",
     "node-forge": "^1.4.0",
     "oidc-provider": "^9.12.2",
     "otplib": "^13.4.0",
@@ -95,8 +95,11 @@
     "drizzle-kit": "^0.31.10",
     "esbuild": "^0.25.12",
     "eslint": "^9",
-    "eslint-config-next": "16.2.2",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "eslint-plugin-react-hooks": "7.0.1"
   }
 }

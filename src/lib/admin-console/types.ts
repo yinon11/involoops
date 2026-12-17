@@ -19,6 +19,8 @@ export interface DailyPoint {
   outgoing: number;
   incoming: number;
   signups: number;
+  /** Customers at the end of the day (see the Customers tile). */
+  customers: number;
 }
 
 export type HealthState = "healthy" | "degraded" | "down" | "notMonitored";

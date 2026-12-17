@@ -1,6 +1,7 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { blockedAccountIds } from "@/lib/auth/blocked-accounts";
 import type { AlertItem, DailyPoint, HealthItem, Kpi, RangeKey, UsageBreakdown } from "./types";
 
 /**
@@ -19,6 +20,9 @@ import type { AlertItem, DailyPoint, HealthItem, Kpi, RangeKey, UsageBreakdown }
  *  - MRR counts Stripe-backed active subscriptions at the plan's monthly
  *    price (USD). Admin-granted plans have no Stripe subscription and are
  *    left out. There is no history table, so MRR has no comparison.
+ *  - "Customers" are accounts that count as real: not admin, not flagged
+ *    "exclude from stats" (Admin > Users, which is how owner and test
+ *    accounts stay out), and not in `src/lib/auth/blocked-accounts.ts`.
  *  - Nothing here may throw into a page: the alert strip wraps every admin
  *    page. Entry points catch, log, and return an empty result.
  */
@@ -85,6 +89,13 @@ function perRange(r: Row, prefix: string): PerRange {
 }
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
+/** `AND id NOT IN (<blocked ids>)`, or nothing when no account is blocked. */
+function notBlocked(col = "id"): SQL {
+  const ids = blockedAccountIds();
+  if (ids.length === 0) return sql``;
+  return sql`AND ${sql.raw(col)}::text NOT IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`;
+}
+
 /* ------------------------------- Dashboard ------------------------------- */
 
 export interface DashboardData {
@@ -99,7 +110,7 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
   // Every KPI query is bounded to the widest window it can need.
   const since = ts(new Date(now.getTime() - 61 * DAY));
 
-  const [users, active, issued, read, ita, email, cost, mrr, daily, split] = await Promise.all([
+  const [users, active, issued, read, ita, email, cost, mrr, daily, split, customers] = await Promise.all([
     rows(sql`SELECT ${windowCols("n", utc("created_at"), w, countIf())}
              FROM users WHERE ${utc("created_at")} >= ${since}`),
 
@@ -163,10 +174,19 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
       s AS (
         SELECT (${utc("created_at")} AT TIME ZONE ${TZ})::date AS d, count(*) AS n FROM users
          WHERE ${utc("created_at")} >= now() - interval '31 days' GROUP BY 1
+      ),
+      -- Customers (same filter as the Customers tile) at the end of each day.
+      c AS (
+        SELECT days.d, count(u.id) AS n
+          FROM days LEFT JOIN users u
+            ON (${utc("u.created_at")} AT TIME ZONE ${TZ})::date <= days.d
+           AND NOT u.exclude_from_stats AND NOT u.is_admin ${notBlocked("u.id")}
+         GROUP BY days.d
       )
       SELECT days.d, coalesce(o.n, 0) AS outgoing, coalesce(i.n, 0) AS incoming,
-             coalesce(s.n, 0) AS signups, coalesce(i.usd, 0) AS usd
+             coalesce(s.n, 0) AS signups, coalesce(i.usd, 0) AS usd, coalesce(c.n, 0) AS customers
         FROM days LEFT JOIN o ON o.d = days.d LEFT JOIN i ON i.d = days.d LEFT JOIN s ON s.d = days.d
+             LEFT JOIN c ON c.d = days.d
        ORDER BY days.d`),
 
     rows(sql`SELECT
@@ -174,6 +194,15 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
                count(*) FILTER (WHERE u.anthropic_api_key_ciphertext IS NULL) AS platform
              FROM invoices i JOIN users u ON u.id = i.user_id
              WHERE i.llm_input_tokens > 0 AND ${utc("i.created_at")} >= ${ts(new Date(now.getTime() - 30 * DAY))}`),
+
+    // Total now, and the total as it stood when each window began.
+    rows(sql`SELECT count(*) AS now,
+               ${sql.join(
+                 RANGES.map((k) => sql`count(*) FILTER (WHERE ${utc("created_at")} < ${ts(w[k].from)}) AS ${sql.raw(`at_${k}`)}`),
+                 sql`, `,
+               )}
+             FROM users
+             WHERE NOT exclude_from_stats AND NOT is_admin ${notBlocked()}`),
   ]);
 
   const dailyPoints: DailyPoint[] = daily.map((r) => ({
@@ -182,6 +211,7 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
     outgoing: num(r.outgoing),
     incoming: num(r.incoming),
     signups: num(r.signups),
+    customers: num(r.customers),
   }));
   const dailyAiCost = daily.map((r) => num(r.usd));
 
@@ -195,6 +225,7 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
   const emAll = perRange(email[0], "all");
   const usd = perRange(cost[0], "usd");
   const mrrUsd = num(mrr[0]?.usd);
+  const customersNow = num(customers[0]?.now);
 
   const spark = (k: RangeKey, pick: (p: DailyPoint) => number) =>
     dailyPoints.slice(k === "d30" ? -30 : -7).map(pick);
@@ -203,6 +234,7 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
   const kpis = {} as Record<RangeKey, Kpi[]>;
   for (const k of RANGES) {
     kpis[k] = [
+      { key: "customers", value: customersNow, previous: num(customers[0]?.[`at_${k}`]), format: "int" },
       { key: "signups", value: u[k].cur, previous: u[k].prev, format: "int", spark: spark(k, (p) => p.signups) },
       { key: "activeBusinesses", value: a[k].cur, previous: a[k].prev, format: "int", spark: spark(k, (p) => p.outgoing + p.incoming) },
       { key: "invoicesIssued", value: is[k].cur, previous: is[k].prev, format: "int", spark: spark(k, (p) => p.outgoing) },

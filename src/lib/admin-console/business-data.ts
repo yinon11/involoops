@@ -1,6 +1,7 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { isBlockedAccount } from "@/lib/auth/blocked-accounts";
 
 /**
  * Live data for the admin console's Businesses list and business detail.
@@ -58,6 +59,8 @@ export interface BusinessRow {
   activity: number[];
   /** Second half of the 30 days is under half of the first half (and the first half had ≥ 5). */
   atRisk: boolean;
+  /** Listed in `src/lib/auth/blocked-accounts.ts`: cannot sign in, use the API or send email. */
+  suspended: boolean;
 }
 
 /**
@@ -166,6 +169,7 @@ async function businessRows(onlyUserId?: string): Promise<BusinessRow[]> {
       deletionScheduledFor: ms(r.deletion_scheduled_for),
       activity: act,
       atRisk: firstHalf >= 5 && secondHalf < firstHalf / 2,
+      suspended: isBlockedAccount(id),
     };
   });
 }

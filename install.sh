@@ -40,7 +40,7 @@ cd "$ROOT"
 
 # ---------- Guards -----------------------------------------------------------
 
-[[ -f .env ]] && die ".env already exists — this looks like an installed instance. Remove .env (and 'docker compose down -v' if you mean to start over) before re-running."
+[[ -f .env ]] && die ".env already exists — this looks like an installed instance. If an earlier install failed partway and you want to start over (this DELETES its data): docker compose down -v; rm -rf .env local-secrets docker-compose.override.yml; ./install.sh"
 
 # ---------- Preflight: tools -------------------------------------------------
 # On a fresh Ubuntu/Debian server, offer to install what is missing (Docker
@@ -257,6 +257,22 @@ EOF
 
 # ---------- .env -------------------------------------------------------------
 
+# From here on a failure leaves a half-made install that the guards above
+# refuse to re-run over, so say exactly how to start again.
+on_exit() {
+  local rc=$?
+  [[ $rc -eq 0 ]] && return
+  local d="docker"; [[ "${DOCKER_CMD[0]}" == "sudo" ]] && d="sudo docker"
+  cat >&2 <<MSG
+
+The install stopped partway. To start again from a clean slate (this deletes
+only what this run created; there is no data in it yet):
+
+  $d compose down -v; rm -rf .env local-secrets docker-compose.override.yml; ./install.sh
+MSG
+}
+trap on_exit EXIT
+
 log "Writing .env (chmod 600)"
 umask 077
 cat > .env <<EOF
@@ -328,7 +344,14 @@ log "Creating the restricted runtime DB role (audit log becomes INSERT-only)"
 # ---------- Build and start the app -----------------------------------------
 
 log "Building the app image — this is the long part (5–15 minutes, one time)"
-docker compose up -d --build app cron
+# The build downloads a lot (npm, Debian packages); a network blip should not
+# end the install. Finished layers are cached, so a retry resumes quickly.
+for attempt in 1 2 3; do
+  docker compose up -d --build app cron && break
+  [[ $attempt == 3 ]] && die "the app image did not build after 3 attempts — see the output above"
+  log "Build failed (often a dropped download) — retrying ($((attempt + 1))/3) in 20s"
+  sleep 20
+done
 
 log "Waiting for first boot (migrations run now)"
 READY=0

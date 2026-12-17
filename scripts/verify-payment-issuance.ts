@@ -27,6 +27,7 @@ import {
   businessEntities,
   businessEntityMembers,
   customers,
+  outboundEmailTemplates,
   outboundInvoices,
   paymentAttempts,
   paymentPages,
@@ -368,6 +369,24 @@ async function main() {
     const o9 = await issueDocumentForAttempt(a9, port({ send: "fail" }).p);
     record("25. a failed email never un-issues the document",
       o9.kind === "issued" && (await attempt(a9)).documentState === "issued");
+
+    // The seller's own email text (outbound_email_templates), not the default.
+    await db.insert(outboundEmailTemplates).values({
+      userId: OWNER,
+      locale: "he",
+      subject: "קבלה {number} · {business}",
+      body: "היי {customer}, תודה על התשלום.",
+    });
+    const a9b = await paidAttempt({ pageId: PAGE_ONCE, amount: "1180.00" });
+    const f9b = port();
+    await issueDocumentForAttempt(a9b, f9b.p);
+    const n9b = (await invoice((await attempt(a9b)).outboundInvoiceId!)).formattedNumber;
+    record("25b. the payer's email uses the seller's saved text, with the fields filled in",
+      f9b.calls.send.length === 1 &&
+        f9b.calls.send[0].subject.startsWith(`קבלה ${n9b} · `) &&
+        !f9b.calls.send[0].subject.includes("{"),
+      `subject="${f9b.calls.send[0]?.subject ?? "-"}"`);
+    await db.delete(outboundEmailTemplates).where(eq(outboundEmailTemplates.userId, OWNER));
 
     // ── Customers from reusable links ───────────────────────────────────
     const a10 = await paidAttempt({ pageId: PAGE_REUSE, amount: "500.00", payerName: "דנה לוי", payerEmail: "dana@example.com" });
