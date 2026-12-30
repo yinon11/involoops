@@ -7,6 +7,7 @@ import { coerceDesignId } from "@/types/template";
 import {
   getCopyMarker,
   getDocumentHeading,
+  getIssuerTaxIdLabel,
   getTaxIdLabel,
 } from "@/lib/documents/headings";
 import type { PaymentEntry } from "@/lib/documents/payments";
@@ -70,7 +71,7 @@ const labels = {
     vatIls: "VAT (ILS)",
     totalDueIls: "Total due (ILS)",
     notes: "Notes",
-    signedBy: "Digitally signed by InvoLoops",
+    signedBy: "Computerized document · Digitally signed by InvoLoops",
     signedAt: "Signed at",
     keyId: "Key ID",
     hash: "Hash",
@@ -101,11 +102,11 @@ const labels = {
     vatIls: "מע״מ (₪)",
     totalDueIls: "סה״כ לתשלום (₪)",
     notes: "הערות",
-    signedBy: "חתום דיגיטלית על ידי InvoLoops",
+    signedBy: "מסמך ממוחשב · חתום דיגיטלית על ידי InvoLoops",
     signedAt: "נחתם ב",
     keyId: "מזהה מפתח",
     hash: "טביעת hash",
-    verifyCta: "אימות חשבונית",
+    verifyCta: "אימות מסמך",
     allocationNumber: "מספר הקצאה",
     allocationAwaiting: "ממתין להקצאה",
     allocationRefused: "הופק ללא מספר הקצאה",
@@ -129,6 +130,7 @@ function renderClassicHtml(config: TemplateConfig, invoice: InvoiceData): string
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
   const markerChip = marker
     ? `<span style="border:1px solid ${ac};color:${ac};padding:2px 8px;border-radius:4px;font-size:14px;font-weight:600;margin-inline-start:12px">${esc(marker)}</span>`
     : "";
@@ -165,7 +167,7 @@ function renderClassicHtml(config: TemplateConfig, invoice: InvoiceData): string
       <h1 style="font-size:28px;font-weight:700;color:${ac};margin:0;display:inline-flex;align-items:baseline">${esc(heading)}${markerChip}</h1>
       <div style="text-align:right;font-size:13px;color:#374151">
         <p style="font-weight:700;color:#111;font-size:15px;margin:0">${esc(config.businessName)}</p>
-        ${config.businessTaxId ? `<p style="margin:2px 0"><span style="color:#6b7280">${esc(taxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
+        ${config.businessTaxId ? `<p style="margin:2px 0"><span style="color:#6b7280">${esc(issuerTaxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
         ${config.businessAddress ? `<p style="margin:2px 0;white-space:pre-line">${nl2br(config.businessAddress)}</p>` : ""}
         ${config.businessPhone ? `<p style="margin:2px 0">${esc(config.businessPhone)}</p>` : ""}
         ${config.businessEmail ? `<p style="margin:2px 0">${esc(config.businessEmail)}</p>` : ""}
@@ -218,6 +220,7 @@ function renderModernHtml(config: TemplateConfig, invoice: InvoiceData): string 
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
   const markerChip = marker
     ? `<span style="border:1px solid ${ac};color:${ac};padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;margin-inline-start:8px">${esc(marker)}</span>`
     : "";
@@ -255,7 +258,7 @@ function renderModernHtml(config: TemplateConfig, invoice: InvoiceData): string 
         ${logo}
         <div>
           <h2 style="font-size:18px;font-weight:700;margin:0">${esc(config.businessName)}</h2>
-          ${config.businessTaxId ? `<p style="font-size:12px;color:#374151;margin:2px 0"><span style="color:#6b7280">${esc(taxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
+          ${config.businessTaxId ? `<p style="font-size:12px;color:#374151;margin:2px 0"><span style="color:#6b7280">${esc(issuerTaxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
           ${config.businessEmail ? `<p style="font-size:12px;color:#6b7280;margin:2px 0">${esc(config.businessEmail)}</p>` : ""}
         </div>
       </div>
@@ -270,7 +273,7 @@ function renderModernHtml(config: TemplateConfig, invoice: InvoiceData): string 
       <div style="background:#f9fafb;border-radius:8px;padding:16px">
         <h3 style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:${ac};margin:0 0 8px">${t.from}</h3>
         <p style="font-size:14px;font-weight:700;margin:0">${esc(config.businessName)}</p>
-        ${config.businessTaxId ? `<p style="font-size:12px;color:#374151;margin:4px 0"><span style="color:#6b7280">${esc(taxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
+        ${config.businessTaxId ? `<p style="font-size:12px;color:#374151;margin:4px 0"><span style="color:#6b7280">${esc(issuerTaxIdLabel)}:</span> <strong style="font-family:monospace">${esc(config.businessTaxId)}</strong></p>` : ""}
         ${config.businessAddress ? `<p style="font-size:12px;color:#6b7280;margin:4px 0;white-space:pre-line">${nl2br(config.businessAddress)}</p>` : ""}
         ${config.businessPhone ? `<p style="font-size:12px;color:#6b7280;margin:2px 0">${esc(config.businessPhone)}</p>` : ""}
         ${config.businessWebsite ? `<p style="font-size:12px;color:#6b7280;margin:2px 0">${esc(config.businessWebsite)}</p>` : ""}
@@ -590,6 +593,7 @@ function renderMinimalHtml(config: TemplateConfig, invoice: InvoiceData): string
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
   const headingLine = `${esc(heading)}${marker ? ` · ${esc(marker)}` : ""}`;
 
   const logo = config.logoUrl
@@ -621,7 +625,7 @@ function renderMinimalHtml(config: TemplateConfig, invoice: InvoiceData): string
       </div>
       <div style="text-align:right;font-size:12px;color:#6b7280;line-height:1.6">
         <p style="font-size:13px;font-weight:600;color:#111;margin:0">${esc(config.businessName)}</p>
-        ${config.businessTaxId ? `<p style="margin:0"><span style="color:#9ca3af">${esc(taxIdLabel)}:</span> <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
+        ${config.businessTaxId ? `<p style="margin:0"><span style="color:#9ca3af">${esc(issuerTaxIdLabel)}:</span> <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
         ${config.businessAddress ? `<p style="margin:0;white-space:pre-line">${nl2br(config.businessAddress)}</p>` : ""}
         ${config.businessEmail ? `<p style="margin:0">${esc(config.businessEmail)}</p>` : ""}
         ${config.businessPhone ? `<p style="margin:0">${esc(config.businessPhone)}</p>` : ""}
@@ -682,6 +686,7 @@ function renderBoldHtml(config: TemplateConfig, invoice: InvoiceData): string {
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
   const headingLine = `${esc(heading)}${marker ? ` · ${esc(marker)}` : ""}`;
 
   const logo = config.logoUrl
@@ -715,7 +720,7 @@ function renderBoldHtml(config: TemplateConfig, invoice: InvoiceData): string {
           ${logo}
           <div>
             <p style="font-size:15px;font-weight:700;margin:0">${esc(config.businessName)}</p>
-            ${config.businessTaxId ? `<p style="font-size:11px;margin:2px 0;color:rgba(255,255,255,0.8)"><span style="color:rgba(255,255,255,0.6)">${esc(taxIdLabel)}:</span> <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
+            ${config.businessTaxId ? `<p style="font-size:11px;margin:2px 0;color:rgba(255,255,255,0.8)"><span style="color:rgba(255,255,255,0.6)">${esc(issuerTaxIdLabel)}:</span> <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
             ${config.businessEmail ? `<p style="font-size:11px;margin:2px 0;color:rgba(255,255,255,0.7)">${esc(config.businessEmail)}</p>` : ""}
             ${config.businessWebsite ? `<p style="font-size:11px;margin:2px 0;color:rgba(255,255,255,0.7)">${esc(config.businessWebsite)}</p>` : ""}
           </div>
@@ -776,6 +781,7 @@ function renderCompactHtml(config: TemplateConfig, invoice: InvoiceData): string
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
   const headingLine = `${esc(heading)}${marker ? ` · ${esc(marker)}` : ""}`;
 
   const logo = config.logoUrl
@@ -817,7 +823,7 @@ function renderCompactHtml(config: TemplateConfig, invoice: InvoiceData): string
       </div>
       <div style="text-align:right;line-height:1.45">
         <p style="font-weight:600;margin:0">${esc(config.businessName)}</p>
-        ${config.businessTaxId ? `<p style="color:#4b5563;margin:0">${esc(taxIdLabel)}: <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
+        ${config.businessTaxId ? `<p style="color:#4b5563;margin:0">${esc(issuerTaxIdLabel)}: <span style="font-family:monospace">${esc(config.businessTaxId)}</span></p>` : ""}
         ${config.businessAddress ? `<p style="color:#4b5563;margin:0;white-space:pre-line">${nl2br(config.businessAddress)}</p>` : ""}
         ${contactLine ? `<p style="color:#4b5563;margin:0">${esc(contactLine)}</p>` : ""}
       </div>

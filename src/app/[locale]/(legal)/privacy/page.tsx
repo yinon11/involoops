@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const LAST_UPDATED = "November 5, 2026";
+const LAST_UPDATED = "December 22, 2026";
 
 export default async function PrivacyPage() {
   const locale = await getLocale();
@@ -552,7 +552,12 @@ export default async function PrivacyPage() {
           Request deletion (&ldquo;right to be forgotten&rdquo;) of your data
         </li>
         <li>Restrict or object to certain processing</li>
-        <li>Request portability of your data in a machine-readable format</li>
+        <li>
+          Request portability of your data in a machine-readable format. You
+          can also export your accounting data yourself at any time, in the
+          Israel Tax Authority&rsquo;s uniform structure and as an import
+          file for Hashavshevet
+        </li>
         <li>Withdraw consent where processing is based on consent</li>
         <li>
           Object to your data being used to choose sponsored offers for you.

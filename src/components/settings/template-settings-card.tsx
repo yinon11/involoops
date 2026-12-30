@@ -81,6 +81,8 @@ export interface TemplateIdentity {
   name: string;
   address: string;
   taxId: string;
+  /** Business type; an Osek Patur's number is labelled "עוסק פטור". */
+  entityType?: string | null;
   /** False when the tenant has not created a business entity yet. */
   hasEntity: boolean;
 }
@@ -209,6 +211,7 @@ export function TemplateSettingsCard({
     businessName: identity.name || t.identityMissingName,
     businessAddress: identity.address,
     businessTaxId: identity.taxId,
+    businessEntityType: identity.entityType ?? null,
     businessPhone: businessPhone.trim(),
     businessEmail: businessEmail.trim(),
     businessWebsite: businessWebsite.trim(),

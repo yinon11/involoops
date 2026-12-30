@@ -64,3 +64,18 @@ export function getCopyMarker(
 export function getTaxIdLabel(language: string): string {
   return language === "he" ? "ע.מ / ח.פ." : "Tax ID";
 }
+
+/**
+ * Label for the issuer's own number. "ע.מ" reads as עוסק מורשה, so an
+ * Osek Patur gets "עוסק פטור" instead; every other type keeps the
+ * generic label. Customers' numbers still use `getTaxIdLabel`.
+ */
+export function getIssuerTaxIdLabel(
+  language: string,
+  entityType: string | null | undefined,
+): string {
+  if (entityType === "OSEK_PATUR") {
+    return language === "he" ? "עוסק פטור" : "Exempt dealer no.";
+  }
+  return getTaxIdLabel(language);
+}

@@ -398,7 +398,8 @@ export const landingCopy = {
       limits: {
         title: "Room to grow, built on trust",
         body: "To keep everyone's books safe from stolen passwords and runaway scripts, a new account starts with a daily allowance that grows as it builds a track record. Most businesses never come near it, and high volume is one email away.",
-        headers: ["Level", "When", "Documents a day"],
+        headers: ["Level", "When", "Documents a day", "Price"],
+        price: "Free",
         rows: [
           ["New", "First 7 days of your account", "10"],
           ["Established", "After the first 7 days, automatically", "30"],
@@ -431,6 +432,7 @@ export const landingCopy = {
     },
     faq: {
       title: "Questions people ask",
+      allQuestions: "See all questions and answers",
       items: [
         {
           q: "Is it really free?",
@@ -462,7 +464,7 @@ export const landingCopy = {
         },
         {
           q: "I made a mistake on an issued invoice. What now?",
-          a: "Issued documents can't be edited or deleted, as the law requires. Issue a credit invoice against it in one click, then issue a corrected one. Drafts can be edited freely.",
+          a: "Issued documents can't be edited or deleted, as the law requires. Issue a credit invoice against it in one click, then issue a corrected one. A receipt, proforma or delivery note is cancelled from its own page instead. A draft that isn't right yet can be discarded and made again.",
         },
         {
           q: "Can I really issue an invoice without logging in?",
@@ -478,7 +480,27 @@ export const landingCopy = {
         },
         {
           q: "Is there a limit on how many documents I can issue?",
-          a: "Up to 100 documents per customer per calendar day. It guards against a stuck automation and isn't a plan limit. If you genuinely need more, ask us.",
+          a: "New accounts can issue up to 10 documents a day for their first 7 days, then 30 a day. It guards a free service against abuse and isn't a plan limit. If your business needs more, write to us and we raise it.",
+        },
+        {
+          q: "I pay for Claude. Why doesn't my key work?",
+          a: "A Claude subscription (Pro or Max) is not an API key. Scanning needs a key from the Anthropic Console, which starts with sk-ant- and is billed per use, separately from the subscription. Issuing never needs a key.",
+        },
+        {
+          q: "Can I continue the numbering from my previous software?",
+          a: "Yes. In Settings → Business details → Document numbering, enter the next number for each document type. A series can be changed only until its first document is issued here, so set it first.",
+        },
+        {
+          q: "I'm an Osek Patur. Can I use it?",
+          a: "Yes. Issue receipts: an Osek Patur may not issue tax invoices. A document with no VAT needs no allocation number, and receipts and proformas are never sent to the Tax Authority.",
+        },
+        {
+          q: "Does it replace my accountant?",
+          a: "No. InvoLoops issues documents legally and shows you how the business is doing. It doesn't file VAT or income tax reports or prepare an annual report, and its profit and VAT figures are estimates. Keep your accountant for those.",
+        },
+        {
+          q: "Can I leave and take my data?",
+          a: "Yes. Export the Uniform Structure file or a Hashavshevet export at any time, and delete the account from Settings. Issued tax documents stay archived for the period the law requires.",
         },
         {
           q: "Does it work outside Israel?",
@@ -577,9 +599,9 @@ export const landingCopy = {
         {
           id: "claude",
           name: "Claude",
-          duration: "1:10",
+          duration: "1:13",
           videos: [
-            { body: "מוסיפים את InvoLoops כמחבר ב־Claude ומאשרים גישה.", duration: "0:38" },
+            { body: "מוסיפים את InvoLoops כמחבר ב־Claude ומאשרים גישה.", duration: "0:41" },
             { body: "כותבים ל־Claude מה צריך, והחשבונית יוצאת.", duration: "0:32" },
           ],
         },
@@ -879,7 +901,8 @@ export const landingCopy = {
       limits: {
         title: "מקום לגדול, על בסיס אמון",
         body: "כדי לשמור על הספרים של כולם מפני סיסמאות גנובות וסקריפטים שיצאו משליטה, חשבון חדש מתחיל עם מכסה יומית שגדלה ככל שהוא צובר היסטוריה. רוב העסקים לא מתקרבים אליה, ונפח גבוה נמצא במרחק מייל אחד.",
-        headers: ["רמה", "מתי", "מסמכים ביום"],
+        headers: ["רמה", "מתי", "מסמכים ביום", "מחיר"],
+        price: "חינם",
         rows: [
           ["חדש", "7 הימים הראשונים של החשבון", "10"],
           ["ותיק", "אחרי 7 הימים הראשונים, אוטומטית", "30"],
@@ -912,6 +935,7 @@ export const landingCopy = {
     },
     faq: {
       title: "שאלות שאנשים שואלים",
+      allQuestions: "לכל השאלות והתשובות",
       items: [
         {
           q: "זה באמת בחינם?",
@@ -943,7 +967,7 @@ export const landingCopy = {
         },
         {
           q: "טעיתי בחשבונית שכבר הופקה. מה עושים?",
-          a: "מסמך שהופק לא ניתן לעריכה או למחיקה, כפי שהחוק דורש. מפיקים מולו חשבונית זיכוי בלחיצה, ואז חשבונית מתוקנת. טיוטות אפשר לערוך בחופשיות.",
+          a: "מסמך שהופק לא ניתן לעריכה או למחיקה, כפי שהחוק דורש. מפיקים מולו חשבונית זיכוי בלחיצה, ואז חשבונית מתוקנת. קבלה, חשבון עסקה או תעודת משלוח מבטלים מהעמוד של המסמך עצמו. טיוטה שעוד לא נכונה אפשר למחוק וליצור מחדש.",
         },
         {
           q: "באמת אפשר להפיק חשבונית בלי להתחבר לאתר?",
@@ -959,7 +983,27 @@ export const landingCopy = {
         },
         {
           q: "יש הגבלה על כמות המסמכים?",
-          a: "עד 100 מסמכים ללקוח ביום קלנדרי. זו הגנה מפני אוטומציה תקועה ולא מגבלת חבילה. אם באמת צריך יותר, פנו אלינו.",
+          a: "חשבון חדש יכול להפיק עד 10 מסמכים ביום בשבעת הימים הראשונים, ואחר כך 30 ביום. זו הגנה על שירות חינמי מפני ניצול לרעה ולא מגבלת חבילה. אם העסק צריך יותר, כתבו לנו ונגדיל.",
+        },
+        {
+          q: "יש לי מנוי ל־Claude. למה המפתח לא עובד?",
+          a: "מנוי Claude (Pro או Max) הוא לא מפתח API. לסריקה צריך מפתח מ־Anthropic Console, שמתחיל ב־sk-ant- ומחויב לפי שימוש, בנפרד מהמנוי. להנפקה לא צריך מפתח בכלל.",
+        },
+        {
+          q: "אפשר להמשיך את המספור מהתוכנה הקודמת?",
+          a: "כן. בהגדרות ← פרטי העסק ← מספור מסמכים, מזינים את המספר הבא לכל סוג מסמך. אפשר לשנות סדרה רק עד שהמסמך הראשון בה הופק כאן, אז כדאי להגדיר לפני ההפקה.",
+        },
+        {
+          q: "אני עוסק פטור. זה מתאים לי?",
+          a: "כן. מפיקים קבלות: עוסק פטור לא רשאי להפיק חשבוניות מס. מסמך בלי מע״מ לא צריך מספר הקצאה, וקבלות וחשבונות עסקה לא נשלחים לרשות המסים.",
+        },
+        {
+          q: "זה מחליף את רואה החשבון?",
+          a: "לא. InvoLoops מפיקה מסמכים כחוק ונותנת תמונה של מצב העסק. היא לא מגישה דוחות מע״מ או מס הכנסה ולא מכינה דוח שנתי, ונתוני הרווח והמע״מ בה הם הערכה. לכל אלה כדאי להישאר עם רואה החשבון.",
+        },
+        {
+          q: "אפשר לעזוב ולקחת את הנתונים?",
+          a: "כן. מייצאים קובץ מבנה אחיד או ייצוא לחשבשבת מתי שרוצים, ומוחקים את החשבון מההגדרות. מסמכי מס שהופקו נשמרים בארכיון לתקופה שהחוק מחייב.",
         },
         {
           q: "זה עובד גם מחוץ לישראל?",

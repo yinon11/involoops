@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
           id: user.id,
           email: user.email,
           name: user.name,
-          locale: user.preferredLocale === "he" ? "he" : "en",
+          locale: user.preferredLocale === "en" ? "en" : "he",
         },
       },
       { status: 200, headers: { "x-request-id": requestId } },

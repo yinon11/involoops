@@ -25,6 +25,7 @@ export * from "./gmail-watch-state";
 export * from "./inbound-email-log";
 export * from "./customers";
 export * from "./customer-import-jobs";
+export * from "./products";
 export * from "./invoice-templates";
 export * from "./outbound-email-templates";
 export * from "./business-entities";

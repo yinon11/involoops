@@ -27,7 +27,7 @@ interface SwitchResponse {
 export default function SwitchBusinessScreen() {
   const router = useRouter();
   const { session, setSession } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [rows, setRows] = useState<LinkedAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);

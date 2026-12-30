@@ -13,7 +13,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="invoices" />
-      <Tabs.Screen name="insights" />
+      <Tabs.Screen name="customers" />
       <Tabs.Screen name="account" />
     </Tabs>
   );

@@ -15,6 +15,8 @@ export interface OutboundRow {
   total: string;
   currency: string | null;
   status: string;
+  /** Absent on servers from before the field shipped. */
+  customer_id?: string | null;
   customer_name: string | null;
   created_at: string | null;
 }
@@ -22,7 +24,7 @@ export interface OutboundRow {
 /** Documents this business issued — the Income side of the Invoices screen. */
 export function useOutbound(limit = 50) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [rows, setRows] = useState<OutboundRow[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

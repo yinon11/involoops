@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { redirectIfSessionExistsFromAuthEntryPage } from "@/lib/auth-entry-redirect";
 import { RegisterForm } from "./register-form";
 import { buildMetadata } from "@/lib/seo/metadata";
+import { signupsClosed } from "@/lib/auth/signups";
 
 // Same rationale as /login — funnel UI, no informational content. The
 // marketing home page (/) owns the "sign up for InvoLoops" intent.
@@ -31,6 +33,7 @@ export default async function RegisterPage({
   searchParams: Promise<{ callbackUrl?: string; email?: string }>;
 }) {
   await redirectIfSessionExistsFromAuthEntryPage();
+  if (signupsClosed()) redirect("/login");
   const sp = await searchParams;
   const callbackUrl =
     typeof sp.callbackUrl === "string" && sp.callbackUrl.startsWith("/")

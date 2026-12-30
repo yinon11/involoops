@@ -3,6 +3,7 @@ import {
   Banknote,
   BookOpen,
   BookOpenCheck,
+  CircleHelp,
   Briefcase,
   Building2,
   Code,
@@ -19,6 +20,7 @@ import {
   Key,
   Landmark,
   Link2,
+  Package,
   Percent,
   Palette,
   Plug,
@@ -84,6 +86,7 @@ interface AppShellLabels {
   hashavshevet: string;
   itaIntegration: string;
   itaGuide: string;
+  faq: string;
   general: string;
   businessDetails: string;
   template: string;
@@ -91,6 +94,7 @@ interface AppShellLabels {
   developers: string;
   payments: string;
   paymentLinks: string;
+  products: string;
   groupMore: string;
   home: string;
   sendInvoice: string;
@@ -209,6 +213,8 @@ function buildSections(
         // with what was issued and what is owed rather than under Settings.
         { key: "paymentLinks", href: "/outbound/payment-links", icon: Link2, label: labels.paymentLinks },
         { key: "customers", href: "/customers", icon: Users, label: labels.clients },
+        // What is sold, next to who it is sold to.
+        { key: "products", href: "/outbound/products", icon: Package, label: labels.products },
       ],
     },
     {
@@ -274,6 +280,8 @@ function buildSections(
       items: [
         { key: "tutorials", href: "/tutorials", icon: BookOpen, label: labels.tutorials },
         { key: "itaGuide", href: "/tutorials/ita-integration", icon: BookOpenCheck, label: labels.itaGuide },
+        // The public FAQ (/{locale}/faq): every question, in the user's language.
+        { key: "faq", href: "/faq", icon: CircleHelp, label: labels.faq },
       ],
     },
   ];

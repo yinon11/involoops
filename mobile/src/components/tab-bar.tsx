@@ -14,12 +14,12 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 const ICONS: Record<string, IconName> = {
   index: "home",
   invoices: "invoice",
-  insights: "bars",
+  customers: "customers",
   account: "user",
 };
 
 /**
- * Five equal slots: Home, Invoices, [Scan], Insights, Account. The middle
+ * Five equal slots: Home, Documents, [Scan], Customers, Account. The middle
  * slot is empty — the Scan button floats above it and opens the camera.
  * The design's 92px bar already accounts for a 34px home indicator, so only
  * a taller inset than that lifts the bar.
@@ -27,19 +27,19 @@ const ICONS: Record<string, IconName> = {
 export function InvoLoopsTabBar({ state, navigation }: TabBarProps) {
   const router = useRouter();
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const insets = useSafeAreaInsets();
   const lift = Math.max(0, insets.bottom - 34);
   const onHome = state.routes[state.index]?.name === "index";
 
   const labels: Record<string, string> = {
     index: t.tabHome,
-    invoices: t.tabInvoices,
-    insights: t.tabInsights,
+    invoices: t.tabDocuments,
+    customers: t.tabCustomers,
     account: t.tabAccount,
   };
 
-  const slots = ["index", "invoices", "__scan__", "insights", "account"] as const;
+  const slots = ["index", "invoices", "__scan__", "customers", "account"] as const;
 
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", start: 0, end: 0, bottom: 0 }}>

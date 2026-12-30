@@ -47,6 +47,14 @@ export function mapOutboundDomainError(err: unknown): ApiError {
         detail: message,
       });
     }
+    if (name === "UnknownLineProductError") {
+      return new ApiError({
+        code: "validation_failed",
+        status: 422,
+        title: "A line references an item that does not exist",
+        detail: message,
+      });
+    }
     if (name === "IssuerNotReadyError") {
       return new ApiError({
         code: "validation_failed",

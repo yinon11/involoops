@@ -59,6 +59,7 @@ import {
 } from "./line-items";
 import { HELP_AGENT_KEY_ID, requireMcpAuth } from "./auth";
 import { registerExpenseAnalyticsTools } from "./expense-tools";
+import { registerProductTools } from "./product-tools";
 import { runTool } from "./respond";
 
 /** Cached clients still send the pre-rename line field. Not published. */
@@ -94,6 +95,7 @@ const listSchema = z.object({
  */
 export function registerInvoloopsTools(server: McpServer): void {
   registerExpenseAnalyticsTools(server);
+  registerProductTools(server);
 
   server.registerTool(
     "get_me",
@@ -421,7 +423,7 @@ export function registerInvoloopsTools(server: McpServer): void {
     withTitle({
       title: "Create Invoice Draft",
       description:
-        "Create a draft outbound invoice/receipt. Requires `outbound:write`. Issue separately with `issue_outbound_invoice`. `invoice_date` is the value or payment date, not the date printed on the document. The printed issue date is set to the Israel civil date when the draft is issued. Line items use `unit_price`.",
+        "Create a draft outbound invoice/receipt. Requires `outbound:write`. Issue separately with `issue_outbound_invoice`. `invoice_date` is the value or payment date, not the date printed on the document. The printed issue date is set to the Israel civil date when the draft is issued. Line items use `unit_price`; a line may also carry `product_id` (from `list_products`) to record which saved item it came from.",
       inputSchema: withDeprecatedAliases(
         mcpOutboundInvoiceCreateSchema,
         "create_outbound_invoice_draft",

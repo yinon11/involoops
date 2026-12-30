@@ -12,7 +12,7 @@ import { color, font, text } from "@/theme";
 
 export default function TaxAuthorityScreen() {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const { entity, ready, reload } = useBusiness();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

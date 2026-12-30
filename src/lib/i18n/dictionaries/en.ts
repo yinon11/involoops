@@ -319,6 +319,7 @@ export const en = {
       documents: "Documents issued",
       newMenu: "New",
       groupHelp: "Help",
+      faq: "Questions and answers",
       groupTaxes: "Taxes",
       groupMore: "More",
       home: "Home",
@@ -3512,12 +3513,12 @@ export const en = {
 
   verify: {
     page: {
-      title: "Invoice Verification",
-      notFound: "Invoice not found",
+      title: "Document Verification",
+      notFound: "Document not found",
     },
     result: {
       verified:
-        "The details below are the ones signed when this invoice was issued. Compare them to the invoice you have.",
+        "The details below are the ones signed when this document was issued. Compare them to the document you have.",
       invalid: "The signature on this document is invalid.",
       revoked:
         "This document was signed with a key that has been revoked, and the signature is not valid.",
@@ -3525,7 +3526,8 @@ export const en = {
         "This document's content has been modified since it was signed — the signature no longer matches.",
     },
     field: {
-      formattedNumber: "Invoice #",
+      documentType: "Document type",
+      formattedNumber: "Document #",
       issuer: "Issuer",
       customer: "Customer",
       issueDate: "Issue date",
@@ -4012,372 +4014,6 @@ export const en = {
     notFoundTitle: "Tutorial not found",
     notFoundDescription:
       "This tutorial doesn't exist or has been moved. Return to the tutorial list to find another one.",
-    items: {
-      gettingStarted: {
-        title: "Getting started",
-        summary:
-          "Create your account, learn the layout of every nav item, switch between Expense and Creator modes, and set the language and currency before you upload your first file.",
-        minutes: 7,
-        sections: {
-          intro: {
-            heading: "What InvoLoops does",
-            body: "InvoLoops handles two sides of your bookkeeping in one app.\n\nThe Expense (inbound) side captures invoices you receive — by upload, drag-and-drop, or email forwarding — extracts vendor, date, amount, VAT and currency with AI, and stores everything in a searchable, charted ledger.\n\nThe Creator (outbound) side issues your own invoices — Tax Invoices, Receipts, Tax Invoice + Receipt, and Credit Notes — with templates, customers, and (in Israel) ITA / SHAAM allocation numbers.",
-          },
-          account: {
-            heading: "Create your account",
-            body: "From the public site, click Register and either:\n\n• Sign up with email and password — you'll receive a verification link by email and must open it before you can use every feature.\n• Continue with Google — only available if the deployment has Google OAuth configured. The first Google sign-in creates the account automatically.\n\nForgot your password? Use the Forgot password link on the login page; we email a reset link valid for a short window.",
-          },
-          shellTour: {
-            heading: "The Expense shell — top nav",
-            body: "Once signed in, you land in the Expense shell. The header contains, in order:\n\n• Dashboard — KPI cards, charts, and recent invoices\n• Income — revenue analytics (income-typed invoices only)\n• Profit — revenue minus expenses with trend charts\n• Invoices — the full searchable list\n• Upload — drop zone and email forwarding address\n• Pending — approval queue with a numeric badge for unapproved items\n• Duplicates — groups of likely-duplicate uploads\n• Vendors — the supplier list and per-vendor settings\n• Settings — account, security, billing, and integrations\n• Contact — support form\n\nThe top-right avatar opens the user menu: switch account, Tutorials, language, and Sign out.",
-          },
-          modes: {
-            heading: "Expense mode vs Creator mode",
-            body: "InvoLoops has two distinct workspaces. Use the mode switcher (top-right of the shell) to move between them — your data is separate per side but lives under the same account.\n\n• Expense mode tracks invoices you receive. This is what most users see by default.\n• Creator mode (sometimes called Generator) issues invoices to your customers. Its sidebar exposes: Home, Invoices, New Invoice, Customers, Template, Business Details, ITA Integration, Help, API Keys, Developers.\n\nOpen the Outbound Invoicing tutorial for a full Creator-side walkthrough.",
-          },
-          companyDetails: {
-            heading: "Set company details, language and currency",
-            body: "Open Settings → General to fill in:\n\n• Account name and email — used in confirmation messages and as the sender name on outbound mail.\n• Display currency — the currency the dashboard converts everything to (FX rates apply automatically).\n• Business Entity card — opens a dedicated form where you set the legal name, tax ID, address and registration details that appear on every issued invoice.\n\nLanguage is controlled by the language switcher (avatar menu). InvoLoops ships English and Hebrew; the choice is stored in the NEXT_LOCALE cookie and applies on every page including PDFs you generate.",
-          },
-          next: {
-            heading: "Where to go next",
-            body: "Three good first stops:\n\n• Upload your first invoice — drop a PDF on the Upload page and watch the extraction.\n• Tour the Dashboard — once you have a few invoices the cards and charts come alive.\n• Configure Vendors — give recurring suppliers consistent names so reports stay clean.",
-          },
-        },
-      },
-      uploadInvoices: {
-        title: "Upload your first invoice",
-        summary:
-          "Three ways to get invoices into InvoLoops — drag-and-drop, the Upload page, or email forwarding — plus what to expect from extraction and where files end up.",
-        minutes: 6,
-        sections: {
-          intro: {
-            heading: "How uploads work",
-            body: "Every upload becomes a processing job. InvoLoops stores the file in object storage, splits multi-page PDFs into individual invoices when it detects breaks, runs text and (when needed) vision extraction, then routes each invoice to your Pending queue with a confidence score per field.",
-          },
-          page: {
-            heading: "The Upload page",
-            body: "Open Upload from the top nav. You'll see three cards stacked top to bottom:\n\n• Email Forwarding — your personal invoice alias address. Forward any supplier email to this address and the attached PDF (or a parsed body) is ingested as if you uploaded it.\n• Upload Files — the drag-and-drop zone for PDFs and images. Click to open the file picker, or drag directly onto the card.\n• Recently Processed — the last 10 uploads with status badges and quick links.",
-          },
-          dragDrop: {
-            heading: "Drag and drop anywhere",
-            body: "You don't have to be on the Upload page. Drop a PDF on any screen in the Expense shell — Dashboard, Invoices, Vendors, anywhere — and a full-screen drop zone appears. Release the file to start the upload.\n\nYou can drop multiple files at once. Each becomes its own processing job.",
-          },
-          formats: {
-            heading: "Formats and quality",
-            body: "Best results:\n\n• Native, text-based PDFs (anything exported from accounting or billing software).\n• Single-invoice PDFs. Multi-page PDFs with several invoices are split heuristically — review each one in Pending.\n• Clear, well-lit photos or scans of paper invoices. Extraction still runs on images, but the AI relies on vision rather than the text layer, which is slower and slightly less accurate.\n\nMaximum file size and supported types are enforced server-side; oversized files are rejected with a clear error before processing starts.",
-          },
-          recent: {
-            heading: "Recently Processed card",
-            body: "The bottom card on the Upload page lists up to ten of the most recent uploads. Each row shows file name, the suggested vendor, the invoice date, the amount with currency, and a status badge:\n\n• Processing (gray) — extraction is still running.\n• Pending (orange) — extracted; awaiting your approval. Click to jump to the Pending queue.\n• Approved (green) — already locked in.",
-          },
-          afterUpload: {
-            heading: "What happens after upload",
-            body: "Successful uploads land in Pending with all extracted fields filled in. You'll see the confidence score next to each field — anything under the threshold is flagged. Approve to move it into your ledger, or edit fields first.\n\nIf the extractor cannot read enough fields, the invoice is still saved but marked unlinked. Use the Pending page's vendor filter to find these and finish them by hand.",
-          },
-        },
-      },
-      vendors: {
-        title: "Manage vendors",
-        summary:
-          "Tour the Vendors page, the per-vendor detail screen, aliases and merge, default categories, the income-source toggle, and the extraction rules that teach the AI vendor-specific quirks.",
-        minutes: 6,
-        sections: {
-          intro: {
-            heading: "Why vendors matter",
-            body: "Every invoice is linked to a vendor row. Consistent vendor data drives:\n\n• Accurate per-supplier totals and trend charts.\n• Reliable extraction over time — once you set rules or notes on a vendor, future uploads from the same supplier reuse them.\n• Cleaner duplicate detection — duplicates are scoped per vendor.\n\nVendors are scoped to your account. Two users on the same deployment never see each other's vendors.",
-          },
-          listPage: {
-            heading: "The Vendors page",
-            body: "Open Vendors from the top nav. The page header shows the Store icon, the title, and a Create Vendor button on the right.\n\nThe table below lists every vendor with these columns:\n\n• Name — click to open the vendor detail page.\n• Aliases — alternative names the extractor maps to this vendor.\n• Default category — auto-assigned to incoming invoices from this vendor.\n• Income source — a badge showing whether invoices from this vendor count as income (yes) or expense (no).\n• Invoice count — how many invoices are linked to this vendor.\n• Created — the date the vendor row was added.\n• Actions — Edit and Delete icons at the end of the row.",
-          },
-          create: {
-            heading: "Create a vendor",
-            body: "Click Create Vendor to open the dialog. You can fill:\n\n• Name (required) — what shows in lists and reports.\n• Aliases — comma-separated alternative names. Useful when a supplier signs invoices under several variations (e.g. \"AWS\", \"Amazon Web Services\", \"Amazon Web Services EMEA\").\n• Default category — applied automatically to new invoices linked to this vendor.\n• Income source toggle — flip on for vendors that pay you (so income/profit charts pick them up).\n\nSave to add the row. New vendors immediately appear in dropdowns across the app.",
-          },
-          detail: {
-            heading: "Vendor detail page",
-            body: "Click a vendor name to open /vendors/[id]. You'll find:\n\n• Editable fields — name, aliases, default category, income source toggle, auto-approve toggle (skip the Pending queue for this vendor's invoices).\n• Extraction Rules section — a list of vendor-specific rules with a priority number, an active toggle, and edit/delete actions. Rules teach the extractor about quirks (e.g. \"VAT always shown in the footer\", \"date format is DD/MM/YYYY\").\n• Linked invoices table — every invoice attributed to this vendor with the same columns as the main Invoices list.\n• Save and Delete buttons at the bottom of the form.",
-          },
-          merge: {
-            heading: "Merge duplicate vendors",
-            body: "Two rows for the same supplier? Open one of them, edit Aliases to include the other's name, then delete the duplicate — the prompt offers to move every linked invoice onto the surviving vendor before removing the row.\n\nDeleting a vendor that still has linked invoices without merging is blocked; you must first reassign or delete those invoices.",
-          },
-          rules: {
-            heading: "Extraction rules and notes",
-            body: "Vendor-specific rules apply only to invoices linked to that vendor. Global rules (set under Settings → Invoices) apply to every upload regardless of vendor.\n\nWhen the extractor processes a new file, it runs global rules first, then any vendor rules once a vendor is matched, and finally falls back to its general AI extraction. Rule priority decides which one wins when two rules disagree.",
-          },
-        },
-      },
-      pendingQueue: {
-        title: "Approve invoices in the Pending queue",
-        summary:
-          "Walk through every control on the Pending page — the vendor filter, the unlinked filter, per-card actions (Approve, Reject, Skip, change vendor), bulk approve, regenerate extraction, and pagination.",
-        minutes: 6,
-        sections: {
-          intro: {
-            heading: "What Pending is for",
-            body: "Pending is the human-review step. Every newly uploaded invoice lands here with extracted fields and a confidence score. Nothing affects your dashboard, charts, or income/profit totals until you approve it from this queue.\n\nThe number on the Pending nav badge is the count of unapproved invoices.",
-          },
-          header: {
-            heading: "The Pending header",
-            body: "The page header shows a Clock icon, the title \"Pending Invoices\", a short subtitle, and the total count badge. To the right you'll see two filters:\n\n• Vendor filter — defaults to \"All Vendors\". The dropdown also includes an \"Unlinked\" entry that surfaces invoices the extractor could not match to any vendor row.\n• Page-size and pagination controls (bottom of the list) — 20 invoices per page by default.",
-          },
-          card: {
-            heading: "Reading a pending card",
-            body: "Each invoice is rendered as a card. From top to bottom:\n\n• Vendor — a dropdown you can use to reassign or pick a vendor for unlinked invoices. Type to search; create a new vendor inline if needed.\n• Invoice date — editable.\n• Amount, currency, and VAT — editable; recalculated as you change values.\n• Invoice number, type and description — editable text fields.\n• Confidence row — the overall extraction confidence and the method (text, vision, or LLM) used.\n• PDF preview thumbnail — click to open the source file in a side pane.",
-          },
-          actions: {
-            heading: "Per-card actions",
-            body: "At the bottom of each card:\n\n• Save — persist edits without approving.\n• Approve — moves the invoice into your ledger and removes it from Pending.\n• Reject — marks the upload as not an invoice and hides it from charts.\n• Regenerate — re-runs extraction on the source file (useful after editing vendor rules).\n• Split — for multi-invoice PDFs, split the source into multiple invoice rows.\n• Skip — leave it in Pending and move on.",
-          },
-          bulk: {
-            heading: "Bulk actions",
-            body: "Select multiple cards using the checkbox in the top-left of each card. The bulk action bar appears at the top of the list with:\n\n• Approve Selected — approves every checked invoice in one action.\n• Regenerate Extraction — re-runs the AI on every checked invoice (slow on large batches).\n• Reject Selected — bulk reject obvious non-invoices.\n\nUse the \"Select all on page\" checkbox in the header to grab everything visible.",
-          },
-          unlinked: {
-            heading: "Working through unlinked invoices",
-            body: "Set the vendor filter to \"Unlinked\" to focus on invoices the AI could not match. For each one, pick the right vendor from the dropdown (or create a new one), then approve. If you frequently see the same name being unlinked, edit the vendor's Aliases on the Vendors page so future uploads match automatically.",
-          },
-        },
-      },
-      invoicesList: {
-        title: "Find anything in the Invoices list",
-        summary:
-          "Tabs, filters, every column, sorting, search, and the buttons that take you to a file preview or the full invoice detail.",
-        minutes: 5,
-        sections: {
-          intro: {
-            heading: "Where the list lives",
-            body: "Open Invoices from the top nav. The page header shows a FileText icon, the page title, and a subtitle. This is the canonical view of every approved (and processing/rejected) invoice in your account — Pending entries don't appear here until you approve them.",
-          },
-          tabs: {
-            heading: "Type tabs",
-            body: "Three tabs at the top of the table switch the dataset:\n\n• All — both income and expense invoices.\n• Expenses — invoices you received from vendors.\n• Income — invoices you issued, plus any incoming invoices flagged as income (vendors with the income-source toggle on).",
-          },
-          filters: {
-            heading: "Filters and search",
-            body: "Above the table:\n\n• Vendor dropdown — narrows the list to a single supplier.\n• Status dropdown — All, Approved, Rejected, Pending, Processing.\n• Month dropdown — pick a single calendar month or \"All\".\n• Search box — matches invoice number, vendor name, description, and free-text fields.\n\nFilters combine (AND), so picking a vendor and a month shows only that vendor's invoices in that month.",
-          },
-          columns: {
-            heading: "Columns",
-            body: "Click a column header to sort; click again to flip the direction. Columns:\n\n• Date — invoice date as written on the document.\n• Vendor — clickable, jumps to the vendor detail page.\n• Amount — total including VAT.\n• VAT — the VAT line for that invoice.\n• Currency — a small badge.\n• Invoice # — a copy icon next to the number copies it; if the file exists, the number is linked to the source PDF preview in a new tab.\n• Uploaded — the month the invoice entered InvoLoops, useful for reconciling against a bookkeeper.\n• Status — colored badge: Approved (green), Rejected (red), Pending (orange), Processing (gray).",
-          },
-          rowActions: {
-            heading: "Row actions",
-            body: "Click anywhere on a row (outside the vendor link or invoice-number link) to open the invoice detail page in the same tab. The detail page lets you edit, re-extract, approve, reject, and delete.\n\nSeveral status badges are themselves links — for instance, a Pending badge takes you to that invoice inside the Pending queue.",
-          },
-        },
-      },
-      invoiceDetail: {
-        title: "Edit a single invoice",
-        summary:
-          "Every field, button, badge and panel on /invoices/[id] — including the audit log, file preview, period lock warning, and how Re-extract differs from Edit.",
-        minutes: 5,
-        sections: {
-          intro: {
-            heading: "Opening an invoice",
-            body: "Click any row in the Invoices list, in the Pending queue, in the Vendors detail table, or in a chart drill-down to open /invoices/[id]. The page is a two-column layout on desktop: the metadata form on the left, the source-file preview on the right.",
-          },
-          fields: {
-            heading: "Editable fields",
-            body: "The metadata form is fully editable while the invoice is unlocked:\n\n• Vendor — searchable dropdown; pick another vendor or create a new one inline.\n• Invoice date — date picker.\n• Invoice number — free text.\n• Type — Tax Invoice, Receipt, Tax Invoice + Receipt, Credit Note, or Other.\n• Category — assignable for reporting; defaults to the vendor's default category.\n• Currency — select from your enabled currencies.\n• Amount — total including VAT.\n• VAT — the tax portion only.\n• Amount without VAT — auto-recalculated when you edit Amount or VAT.\n• Description / notes — free text shown in lists and search.",
-          },
-          preview: {
-            heading: "Source file preview",
-            body: "If a file is attached, the right pane shows an inline PDF or image viewer. Use the toolbar to zoom and download. The preview is loaded through /api/files/preview, which authenticates the request — so the URL is private to your account even though it's served as a static-feeling asset.",
-          },
-          extraction: {
-            heading: "Extraction confidence and method",
-            body: "Below the form you'll see the extraction summary:\n\n• Overall confidence — a percentage rolled up from per-field scores.\n• Method — text (selectable PDF text), vision (image OCR), or LLM (large-language-model assist when text/vision falls short).\n• Per-field scores — visible on hover next to each field, useful for spotting which value the AI was unsure about.",
-          },
-          actions: {
-            heading: "Action buttons",
-            body: "Along the bottom of the form:\n\n• Edit / Save — toggles edit mode; Save persists your changes.\n• Approve — moves a Pending invoice into the ledger; available only while status = Pending.\n• Reject — flags the invoice as not-an-invoice; it won't show in charts but stays in the database.\n• Re-extract — discards the current extracted values and runs the AI again from the source file. Use after editing vendor rules or fixing a corrupted upload.\n• Delete — removes the invoice and its file. Requires confirmation; you can't undo this.",
-          },
-          audit: {
-            heading: "Audit log",
-            body: "Below the actions, an audit log lists every change to the invoice — who edited what, when extraction ran, who approved or rejected, and whether the invoice was reassigned to a different vendor. The log is read-only.",
-          },
-          locked: {
-            heading: "Period lock warning",
-            body: "If the invoice date falls inside a closed accounting period, a yellow warning replaces the action buttons: \"This invoice belongs to a locked period.\" Locked-period invoices are read-only to keep historical reports stable. An admin must reopen the period (Settings → Invoices) before you can edit or delete.",
-          },
-        },
-      },
-      duplicates: {
-        title: "Resolve duplicate uploads",
-        summary:
-          "How InvoLoops detects duplicates, what a duplicate group looks like, and the actions available for keeping one row and dismissing the rest.",
-        minutes: 4,
-        sections: {
-          intro: {
-            heading: "How duplicates are detected",
-            body: "Duplicate detection runs after every successful extraction. The system flags two invoices as a likely duplicate when they share enough of: vendor, invoice number, invoice date, amount, and currency. Detection is scoped per account, so other users' invoices never trigger a match.",
-          },
-          page: {
-            heading: "The Duplicates page",
-            body: "Open Duplicates from the top nav. The page header shows a Copy icon, the title \"Duplicates\", and a count badge with the total number of unresolved groups. A short summary line under the title reads, e.g., \"3 groups · 7 total invoices\".\n\nIf there are no duplicates, you'll see a friendly empty state instead.",
-          },
-          groups: {
-            heading: "Duplicate groups",
-            body: "Each group is a card listing the invoices that match each other. The header shows the shared signal (e.g. \"Acme Ltd · 1,234.56 ILS\") and the number of invoices in the group.\n\nClick a group to expand it. Inside, each row shows the invoice date, amount, status, and the upload source so you can spot which copy came from which channel (manual upload vs. email forwarding vs. API).",
-          },
-          actions: {
-            heading: "Actions per row",
-            body: "Inside an expanded group:\n\n• Open — jumps to the invoice detail page so you can compare attachments and notes.\n• Keep — marks this row as the canonical copy and removes the others from charts (the others stay in the database, flagged as duplicates).\n• Dismiss — tells the system this isn't actually a duplicate; the group disappears.\n\nAfter you resolve every group, the page returns to its empty state.",
-          },
-        },
-      },
-      dashboard: {
-        title: "Read the Dashboard",
-        summary:
-          "Every card, chart, filter, and tab on /dashboard — what each metric means, how the time-range picker works, and how to drill from a chart into the underlying invoices.",
-        minutes: 7,
-        sections: {
-          intro: {
-            heading: "What the Dashboard shows",
-            body: "The Dashboard is your at-a-glance financial snapshot. It aggregates approved invoices into KPIs and charts — Pending and Rejected entries are excluded so the numbers reflect committed activity only.\n\nValues are converted to your display currency (Settings → General) using daily FX rates.",
-          },
-          tabs: {
-            heading: "Tabs",
-            body: "Two tabs at the top of the page:\n\n• Dashboard — KPI cards, filters, charts, and a recent-invoices table.\n• Vendor Tracking — month-by-month vendor view with editable supplier websites, useful for procurement / renewals.",
-          },
-          stats: {
-            heading: "KPI cards",
-            body: "The top row shows summary cards. Each card respects the active filters:\n\n• Total Spent — sum of expense invoices.\n• Invoice Count — number of approved invoices.\n• Monthly Average — total divided by the number of months in range.\n• Burn Rate — recent monthly average, used for runway estimates.\n• Vendor Count — distinct vendors with at least one invoice.\n• LLM Cost (USD) — what the AI extraction has cost you over the period (visible if Anthropic / BYOK key usage is tracked).\n• LLM Tokens — raw token usage paired with the cost card.",
-          },
-          filters: {
-            heading: "Filters panel",
-            body: "Below the cards, the filter row drives every chart and the recent-invoices table:\n\n• Vendor multi-select — limit to one or more suppliers.\n• Time Range — Last 12 months, Year-to-date, This month, Last month, This year, Last year, Custom range.\n• Year + Months — when Time Range = Custom, pick a year and one or more months.\n• Date range picker — for arbitrary windows that don't align with months.\n• Include VAT toggle — show gross (with VAT) or net (without VAT) totals across the page.",
-          },
-          charts: {
-            heading: "Charts",
-            body: "Three main charts:\n\n• Monthly Trend — line/bar over the selected period showing total spend per month. Hover any point for the exact figure.\n• Vendor Breakdown (donut) — share of spend by supplier. Switch to compare mode to put a second period side-by-side.\n• Vendor Comparison (bar) — vendors ranked by total spend in the active period.\n\nClicking a slice or bar drills into the Invoices list pre-filtered to that vendor + period.",
-          },
-          recent: {
-            heading: "Recent invoices table",
-            body: "At the bottom, a compact table mirrors the Invoices list (Date, Vendor, Amount, VAT, Currency, Invoice #, Uploaded, Status) limited to the most recent activity in the active period. Inline Approve/Reject buttons appear next to any Pending row so you can clear the queue without leaving the Dashboard.",
-          },
-          vendorTracking: {
-            heading: "Vendor Tracking tab",
-            body: "Switch to Vendor Tracking for a month-focused supplier view. A month selector at the top scopes the table to a single month. Each row shows the vendor, that month's total, the invoice count, and an editable Website field — useful for keeping renewal links handy without opening the vendor detail page.",
-          },
-          plan: {
-            heading: "Plan usage card",
-            body: "If your account is on a paid tier, a Plan Usage card sits at the top-right of the Dashboard. It shows current tier, monthly invoice usage versus quota, and a CTA to upgrade. Hidden on self-hosted or unlimited deployments.",
-          },
-        },
-      },
-      incomeAndProfit: {
-        title: "Income and Profit pages",
-        summary:
-          "The two analytics pages dedicated to revenue and net profit — what each chart shows, the filters they share with the Dashboard, and how the VAT toggle changes the math.",
-        minutes: 5,
-        sections: {
-          intro: {
-            heading: "Where to find them",
-            body: "Both pages live in the top nav, immediately after Dashboard. They share the filter system used elsewhere — vendor select, time range, year + months, custom date range, and the include-VAT toggle.",
-          },
-          incomePage: {
-            heading: "Income page",
-            body: "Open Income from the top nav (TrendingUp icon, title \"Income\"). The page focuses on invoices marked as income — i.e. invoices linked to vendors with the income-source toggle on, plus invoices you've issued in Creator mode if you import them back.\n\nWhat you'll see:\n\n• Filter panel identical to the Dashboard.\n• Total revenue, monthly average, and top-client KPIs.\n• Monthly revenue trend line chart.\n• Income source pie chart — the share of revenue per client/vendor.\n• Invoices table at the bottom, filtered to type = income.",
-          },
-          profitPage: {
-            heading: "Profit page",
-            body: "Open Profit from the top nav (Scale icon, title \"Profit\"). This page subtracts expenses from revenue to surface net profitability over time.\n\nWhat you'll see:\n\n• Filter panel — time range, year + months, custom date range. (No vendor filter: profit is an aggregate metric.)\n• Three KPI cards — Total Revenue, Total Expenses, Net Profit.\n• Revenue vs. expense comparison chart — both series on the same axis so you can spot months where expenses outpaced income.\n• Monthly net-profit trend line.\n• Year-over-year comparison block — appears only when you have at least two years of data.",
-          },
-          vatToggle: {
-            heading: "Include VAT toggle",
-            body: "The toggle is shared across Dashboard, Income, and Profit. With \"Include VAT\" on, every figure is the gross amount (what was actually paid). Off, every figure is net of VAT — useful for management accounting where you treat VAT as a flow-through.",
-          },
-          drilldown: {
-            heading: "Drill into the invoice list",
-            body: "Most chart elements are clickable. Click a bar, a line marker, or a pie slice to open the Invoices list pre-filtered to the corresponding vendor or month. From there, you can open individual invoice detail pages to inspect the underlying documents.",
-          },
-        },
-      },
-      outboundInvoicing: {
-        title: "Issue invoices in Creator mode",
-        summary:
-          "The full Creator-mode workflow — sidebar layout, the Outbound list, every document type, the new-invoice form, customers, templates, credit notes, and the SHAAM/ITA status column.",
-        minutes: 9,
-        sections: {
-          intro: {
-            heading: "Switching into Creator mode",
-            body: "Creator mode (sometimes labelled Generator) is for issuing your own invoices. Use the mode switcher in the top-right of the shell to flip between Expense and Creator. The sidebar swaps to a teal-accented Creator layout.\n\nCreator-mode data (your customers, your templates, your issued invoices) is separate from Expense-mode data even though both live under the same account.",
-          },
-          sidebar: {
-            heading: "The Creator sidebar",
-            body: "The Creator sidebar exposes:\n\n• Home (/creator) — recent activity and quick links.\n• Invoices (/outbound) — the list of every issued invoice.\n• New Invoice (/outbound/new) — the create form.\n• Customers (/customers) — your client directory.\n• Template (/creator/template) — branding (logo, accent color, language).\n• Business Details (/creator/business-details) — legal info shown on every PDF; saving this form for the first time is what registers your business with Involoops.\n• ITA Integration (/settings/ita-integration) — Israeli Tax Authority allocation; admin-only.\n• Help (/tutorials/ita-integration) — the ITA-specific tutorial.\n• API Keys (/settings/api-keys) — programmatic access.\n• Developers (/developers) — REST API docs.",
-          },
-          list: {
-            heading: "The Outbound list",
-            body: "Open Invoices in the sidebar (or visit /outbound). The page header shows \"Your Invoices\" and a description, plus a Create dropdown on the right. The table below lists every issued invoice with these columns:\n\n• Invoice # — formatted number (monospace).\n• Type — badge: Tax Invoice, Tax Invoice + Receipt, Receipt, or Credit Note.\n• Customer — the recipient's name.\n• Date — issue date.\n• Total — right-aligned, in the invoice currency.\n• Status — Draft, Sent, Approved, Rejected, or Archived.\n• SHAAM Status — green allocation number if approved by ITA, yellow if pending, red if rejected. Empty for non-Israeli deployments.\n• View — opens the invoice detail page.",
-          },
-          createMenu: {
-            heading: "The Create dropdown",
-            body: "The dropdown next to the title offers four entry points:\n\n• New Tax Invoice — /outbound/new.\n• New Tax Invoice + Receipt — /outbound/new?type=TAX_INVOICE_RECEIPT.\n• New Receipt — /outbound/new?type=RECEIPT.\n• New Credit Invoice — /outbound/new-credit (a guided two-step flow that needs an existing invoice to credit against).\n\nIf the list is empty, an inline empty state shows a single \"Create Invoice\" button instead.",
-          },
-          newForm: {
-            heading: "The New Invoice form",
-            body: "/outbound/new is split into a form (left) and a live preview (right):\n\n• Document type selector at the top.\n• Customer — pick from your customer list or create one inline.\n• Item lines — product/service description, quantity, unit price, VAT %.\n• Invoice date and due date.\n• Notes and payment terms.\n• Currency picker.\n\nThe preview pane re-renders as you type — same layout that the customer will see in the PDF, including your logo, accent color, and language.",
-          },
-          customers: {
-            heading: "Customers",
-            body: "/customers lists everyone you've billed. Each row shows name, email, default currency, and the number of invoices issued. Click a customer to edit name, contact details, billing address, tax ID, default language, and notes shown on every invoice.\n\nDeleting a customer that still has issued invoices is blocked — archive them instead from the customer detail page.",
-          },
-          template: {
-            heading: "Template",
-            body: "/creator/template controls branding shared across every issued PDF:\n\n• Logo upload — PNG or SVG, shown top-left of the invoice.\n• Accent color picker — applied to headings and totals.\n• Template selection — choose from the bundled designs.\n• Language toggle — Hebrew or English; controls labels (\"Tax Invoice\", \"Subtotal\", etc.) on the PDF independently of your UI language.",
-          },
-          credit: {
-            heading: "Credit notes",
-            body: "Credit notes have to reference an existing invoice. Click New Credit Invoice in the Create dropdown to start /outbound/new-credit. The flow has two steps:\n\n1. Select a customer — only customers with creditable invoices are listed; each row shows the count of available invoices.\n2. Select the invoice to credit — the list shows formatted number, type, date, allocation #, remaining balance, and total. Click one to open the credit form.\n\nThe credit form mirrors the new-invoice form but pre-fills lines from the source invoice, so you can credit the whole thing or remove lines for a partial credit.",
-          },
-          shaam: {
-            heading: "SHAAM / ITA status (Israel)",
-            body: "Israeli deployments connect to the ITA via the SHAAM allocation flow. The status column on the Outbound list reflects the latest server response per invoice:\n\n• Green number — approved; the number is the allocation Israel requires on the printed invoice.\n• Yellow — request submitted, awaiting ITA approval.\n• Red — rejected; open the invoice detail to see the reason and resubmit.\n\nFor full setup steps see the ITA Integration tutorial.",
-          },
-        },
-      },
-      settings: {
-        title: "Tour the Settings hub",
-        summary:
-          "All four Settings tabs — General, Invoices, Security, Billing — and every card inside: account info, business entity, MFA, password, API keys, plan usage, and the email forwarding alias.",
-        minutes: 7,
-        sections: {
-          intro: {
-            heading: "Opening Settings",
-            body: "Settings is the last item in the top nav. The page is organised into four tabs — General, Invoices, Security, Billing — selectable along the top of the page. Each tab loads its own set of cards.",
-          },
-          general: {
-            heading: "General tab",
-            body: "The first tab covers identity and integrations:\n\n• Account card — your display name and login email. Edits to email require re-verification before they take effect.\n• Display currency — what the Dashboard, Income, and Profit pages convert to.\n• ITA Integration card — admin only, links to /settings/ita-integration for the Israeli SHAAM OAuth flow.\n• API Keys card — links to /settings/api-keys for managing programmatic access.\n\nNote: business details (legal name, tax ID, address, bank info) live in the Studio at /creator/business-details, not in Settings.",
-          },
-          invoices: {
-            heading: "Invoices tab",
-            body: "Manages global extraction behavior:\n\n• Vendor extraction rules — list of global and vendor-scoped rules with priority, an active toggle, and edit/delete actions. Use this to teach the AI patterns that apply across all your suppliers (e.g. \"VAT is always a separate line\", \"date is DD/MM/YYYY\").\n• Default category — applied to invoices when neither the vendor nor a rule sets one.\n• Locked periods — close a calendar period so historical reports don't drift; reopen later if you need to amend.",
-          },
-          security: {
-            heading: "Security tab",
-            body: "All identity and account-deletion controls live here:\n\n• Password card — set or change your password (required even on Google-linked accounts if you want to use email/password as a fallback).\n• MFA card — enable time-based one-time passwords (TOTP). After enrolling, you can view and regenerate backup codes; print or store them — they're the only way back in if you lose your authenticator.\n• Active sessions — list of devices currently signed in; revoke any of them.\n• Danger Zone — request a full data export (GDPR), or schedule account deletion. Deletion is irreversible; the app double-confirms.",
-          },
-          billing: {
-            heading: "Billing tab",
-            body: "Hidden on self-hosted/unlimited deployments. When billing is enabled, you'll see:\n\n• Plan Usage card — current tier, monthly invoice count vs. quota, upgrade CTA.\n• API Key card — generate, rotate, or revoke the key used for the public REST API. Only the freshly created key is shown in full; copy it before closing the dialog.\n• Invoice Alias card — your personal forward-to email address. Forwarded supplier emails are ingested as uploads. Click Regenerate to rotate the alias if it leaks.",
-          },
-          businessEntity: {
-            heading: "Business Details (in the Studio)",
-            body: "Business details now live in the Studio at /creator/business-details, not under Settings. Saving the form for the first time is what registers your business with Involoops; until then you can browse the studio but cannot issue documents.\n\nRequired fields:\n\n• Legal name and trade name.\n• Tax ID (and second tax ID for jurisdictions that need both).\n• Registered address and contact details.\n• Bank details for payment instructions on receipts.\n\nChanges take effect immediately on the next invoice you issue; previously issued PDFs are not regenerated.",
-          },
-          apiKeys: {
-            heading: "API Keys sub-page",
-            body: "/settings/api-keys is the management page reached from the General and Billing cards. The header explains scopes, rate limits, and the difference between test keys and live keys. Both act on your real records; a test key cannot issue, send, void, credit or mark paid a document.\n\nClick New API key to mint one. The key is shown only once — copy it into your secret store before closing the dialog. The list below shows each key's scopes, creation date, last-used date, and a Revoke button.",
-          },
-        },
-      },
-    },
   },
 
   apiKeys: {
@@ -4432,6 +4068,7 @@ export const en = {
       businessEntity: "Business entity",
       outbound: "Outbound (invoice generator)",
       customers: "Customers",
+      products: "Items",
       templates: "Templates",
       invoices: "Invoices (expenses)",
       vendors: "Vendors",
@@ -4490,6 +4127,7 @@ export const en = {
     incorrectPassword: "Incorrect password.",
     invalidVerificationCode: "Invalid verification code.",
     invalidVerificationCodeShort: "Invalid verification code",
+    signupsClosed: "New accounts can't be created here.",
     tooManySignupAttempts: "Too many signup attempts. Try again later.",
     disposableEmail:
       "Temporary email addresses can't be used to sign up. Use your regular address.",
@@ -4778,6 +4416,165 @@ export const en = {
     },
   },
 
+  products: {
+    navLabel: "Items",
+    list: {
+      title: "Items",
+      subtitle:
+        "The products and services you sell. Pick one in a document line and its text and price fill in.",
+      add: "Add item",
+      searchPlaceholder: "Search by name, SKU or barcode…",
+      clear: "Clear",
+      emptyTitle: "No items yet",
+      emptyBody:
+        "Save what you sell once, then add it to any invoice, receipt or proforma by typing a few letters.",
+      emptyCta: "Add your first item",
+      noResults: "No items match your search.",
+      totalCount: "{count} item(s)",
+      showArchived: "Show archived",
+      archived: "Archived",
+      archive: "Archive",
+      restore: "Restore",
+      edit: "Edit",
+      actions: "Actions",
+      exportCsv: "Export CSV",
+      exportXlsx: "Export Excel",
+      importCta: "Import items",
+      noPrice: "No price",
+      beforeVat: "before VAT",
+      withVat: "incl. VAT",
+      cols: { name: "Name", sku: "SKU", price: "Price", unit: "Unit", kind: "Type" },
+      kinds: { service: "Service", goods: "Goods" },
+      actionFailed: "Could not update the item. Try again.",
+    },
+    form: {
+      createTitle: "Add an item",
+      editTitle: "Edit item",
+      description:
+        "Saved items can be added to any document. Changing an item never changes documents you already created.",
+      name: "Name *",
+      price: "Price",
+      priceMode: "This price is",
+      beforeVat: "Before VAT",
+      includesVat: "Including VAT",
+      priceHint: "{before} before VAT · {with} including {rate}% VAT",
+      currency: "Currency",
+      moreDetails: "More details",
+      fewerDetails: "Fewer details",
+      lineDescription: "Text on the document",
+      lineDescriptionHint: "Leave empty to print the name.",
+      sku: "SKU",
+      skuHint: "Your own code for this item. It is never printed on documents.",
+      barcode: "Barcode (EAN / UPC)",
+      unit: "Unit",
+      unitPh: "hour, unit, kg…",
+      kind: "Type",
+      create: "Add item",
+      save: "Save",
+      saving: "Saving…",
+      cancel: "Cancel",
+      errors: {
+        name_required: "Enter a name.",
+        name_too_long: "The name is too long (255 characters at most).",
+        description_too_long: "The text is too long (500 characters at most).",
+        sku_too_long: "The SKU is too long (20 characters at most).",
+        barcode_invalid:
+          "This is not a valid barcode. It should be 8, 12, 13 or 14 digits, exactly as printed.",
+        price_invalid: "Enter a price of 0 or more.",
+        currency_invalid: "Pick a currency.",
+        unit_too_long: "The unit is too long (20 characters at most).",
+        kind_invalid: "Pick a type.",
+        sku_taken: "Another item already has this SKU.",
+        barcode_taken: "Another item already has this barcode.",
+        not_found: "This item no longer exists.",
+        generic: "Could not save the item. Try again.",
+      },
+    },
+    picker: {
+      placeholder: "Description, or search your items",
+      heading: "Your items",
+      saveAsItem: "Save “{name}” as an item",
+      saving: "Saving…",
+      saveFailed: "Could not save the item.",
+      listPrice: "List price {price}",
+      listPriceInclVat: "List price {price} incl. VAT",
+      otherCurrency: "Saved in {currency}. Enter the price in {docCurrency}.",
+      converted: "Converted from {price} at the Bank of Israel rate",
+      convertedInclVat: "Converted from {price} incl. VAT at the Bank of Israel rate",
+      inclVat: "incl. VAT",
+      beforeVat: "before VAT",
+      noPrice: "no price",
+    },
+    import: {
+      cta: "Import items",
+      title: "Import items",
+      subtitle: "Add many items at once from a CSV or Excel file.",
+      back: "Back to items",
+      guidance:
+        "Export your item list from your current system (Morning, iCount, Excel…) and upload it here. The first row must hold the column names.",
+      accepted: "CSV or Excel (.xlsx), up to 5 MB and 5,000 rows.",
+      choose: "Choose a file",
+      chosen: "Selected: {name}",
+      templateIntro: "Starting from scratch?",
+      templateCsv: "Download the CSV template",
+      templateXlsx: "Excel template",
+      duplicatesTitle: "When an item already exists",
+      duplicatesHint: "Items are matched by SKU, then barcode, then exact name.",
+      skip: "Keep the existing item",
+      update: "Update it from the file",
+      check: "Check the file",
+      checking: "Reading your file…",
+      run: "Import {count} item(s)",
+      running: "Importing…",
+      columnsTitle: "Columns found",
+      columnMapped: "{header} → {field}",
+      columnsIgnored: "Ignored columns: {headers}",
+      summaryReady: "{valid} row(s) ready to import, {invalid} with problems that will be left out.",
+      nothingToImport: "No row in this file can be imported.",
+      rowProblem: "Row {row}: {problems}",
+      moreProblems: "…and {count} more.",
+      doneTitle: "Import finished",
+      doneSummary: "{created} added, {updated} updated, {skipped} already existed, {failed} left out.",
+      viewItems: "View items",
+      another: "Import another file",
+      yes: "Yes",
+      no: "No",
+      fields: {
+        name: "Name",
+        sku: "SKU",
+        barcode: "Barcode",
+        description: "Text on the document",
+        price: "Price",
+        priceIncludesVat: "Price includes VAT",
+        currency: "Currency",
+        unit: "Unit",
+        kind: "Type",
+        active: "Active",
+      },
+      errors: {
+        no_name_column:
+          "No column for the item name was found. Name the column “Name” or “שם פריט” and upload again.",
+        file_too_large: "The file is larger than 5 MB.",
+        too_many_rows: "The file has more than 5,000 rows. Split it and import each part.",
+        unsupported_file: "Upload a CSV or an Excel (.xlsx) file.",
+        unreadable_file: "The file could not be read. Save it again as CSV or .xlsx and retry.",
+        empty_file: "The file has no rows.",
+        generic: "The import failed. Try again.",
+        name_required: "name is missing",
+        name_too_long: "name is too long",
+        description_too_long: "text is too long",
+        sku_too_long: "SKU is longer than 20 characters",
+        barcode_invalid: "barcode is not valid",
+        price_invalid: "price is not a number",
+        currency_invalid: "currency is not a 3-letter code",
+        unit_too_long: "unit is too long",
+        kind_invalid: "type is not recognised",
+        duplicate_in_file: "same SKU or barcode as row {row}",
+        code_conflict: "SKU or barcode belongs to another item",
+        write_failed: "could not be saved",
+      },
+    },
+  },
   paymentLinks: {
     navLabel: "Payment links",
     comingSoonPill: "Available soon",

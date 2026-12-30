@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TemplatePreview } from "@/features/generator/components/templates/template-preview";
 import { createOutboundInvoice } from "@/features/generator/actions/outbound-invoice-actions";
 import { createCustomer, updateCustomer } from "@/features/generator/actions/customer-actions";
+import type { ProductView } from "@/features/generator/actions/product-actions";
+import { ProductFormDialog } from "@/features/generator/components/products/product-form-dialog";
+import { ProductLineInput } from "@/features/generator/components/products/product-line-input";
+import { lineUnitPriceInCurrency } from "@/lib/products/rules";
 import { useI18n } from "@/lib/i18n/client";
 import {
   useDocLanguage,
@@ -96,6 +100,10 @@ interface CreateInvoiceFormProps {
   templateConfig: TemplateConfig;
   templateId: string | null;
   customers: Customer[];
+  /** The account's saved items, most used first, for the line picker. */
+  products?: ProductView[];
+  /** Whether this user may save a new item from a line. */
+  canManageProducts?: boolean;
   /**
    * Preview of the next sequence number per supported document type;
    * NOT a reservation. The form swaps the displayed value as the user
@@ -167,6 +175,11 @@ interface CreateInvoiceFormProps {
 
 const emptyItem: InvoiceLineItem = { description: "", quantity: 1, unitPrice: 0, total: 0 };
 
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+const lineTotal = (item: { quantity: number; unitPrice: number }) =>
+  roundCents(item.quantity * item.unitPrice);
+const money = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 function receiptPaymentDescription(formattedNumber: string, lang: string): string {
   return lang === "he"
     ? `תשלום ע״ח חשבונית מס ${formattedNumber}`
@@ -177,6 +190,8 @@ export function CreateInvoiceForm({
   templateConfig,
   templateId,
   customers: initialCustomers,
+  products: initialProducts = [],
+  canManageProducts = false,
   previewByDocType,
   ratesToIls,
   businessEntity,
@@ -304,10 +319,14 @@ export function CreateInvoiceForm({
           description: it.description,
           quantity: it.quantity,
           unitPrice: it.unitPrice,
-          total: it.quantity * it.unitPrice,
+          total: lineTotal(it),
         }))
       : [{ ...emptyItem }];
   const [items, setItems] = useState<InvoiceLineItem[]>(initialItems);
+  const [products, setProducts] = useState(initialProducts);
+  // "Save as an item" from a line: which line, and the text typed there.
+  const [saveAsItem, setSaveAsItem] = useState<{ index: number; name: string } | null>(null);
+  const quantityRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
 
   // The stored document language is read after hydration. If the receipt
@@ -378,19 +397,107 @@ export function CreateInvoiceForm({
     }
   }
 
-  function updateItem(index: number, field: keyof InvoiceLineItem, value: string | number) {
+  function updateItem(
+    index: number,
+    field: "description" | "quantity" | "unitPrice",
+    value: string | number,
+  ) {
     setItems((prev) => {
       const copy = [...prev];
-      const item = { ...copy[index] };
+      let item = { ...copy[index] };
       if (field === "description") {
         item.description = (value as string).slice(0, MAX_LINE_DESCRIPTION_LENGTH);
+        // An emptied line is a new line: it no longer stands for the saved
+        // item it was picked from.
+        if (!item.description.trim() && item.productId) {
+          item = {
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: item.total,
+          };
+        }
       } else {
         item[field] = Number(value) || 0;
       }
-      item.total = item.quantity * item.unitPrice;
+      item.total = lineTotal(item);
       copy[index] = item;
       return copy;
     });
+  }
+
+  /**
+   * Put a saved item on a line. Its text and price are a starting point —
+   * both stay editable for this one document. A price saved in another
+   * currency is converted at the Bank of Israel rate the form already
+   * shows; with no rate at hand it is left for the user to type.
+   */
+  function applyProduct(index: number, product: ProductView) {
+    setItems((prev) => {
+      const copy = [...prev];
+      const current = copy[index];
+      if (!current) return prev;
+      const price = lineUnitPriceInCurrency(product, vatRate, currency, ratesToIls);
+      const item: InvoiceLineItem = {
+        description: (product.description || product.name).slice(
+          0,
+          MAX_LINE_DESCRIPTION_LENGTH,
+        ),
+        quantity: current.quantity || 1,
+        unitPrice: price ?? current.unitPrice,
+        total: 0,
+        productId: product.id,
+        ...(product.sku ? { sku: product.sku } : {}),
+        ...(product.unit ? { unit: product.unit } : {}),
+      };
+      item.total = lineTotal(item);
+      copy[index] = item;
+      return copy;
+    });
+    // Next thing the user types is the quantity.
+    requestAnimationFrame(() => {
+      const el = quantityRefs.current[index];
+      el?.focus();
+      el?.select();
+    });
+  }
+
+  /**
+   * The document's VAT or currency changed. A line still carrying an item's
+   * untouched price follows the change (100 incl. VAT is 84.7458 on a VAT
+   * document and 100 on one without; 120 USD becomes its shekel value on a
+   * shekel document). A price the user typed is theirs and stays.
+   */
+  function repriceItemLines(
+    before: { vatRate: number; currency: string },
+    after: { vatRate: number; currency: string },
+  ) {
+    setItems((prev) =>
+      prev.map((item) => {
+        const product = item.productId
+          ? products.find((p) => p.id === item.productId)
+          : undefined;
+        if (!product) return item;
+        const was = lineUnitPriceInCurrency(product, before.vatRate, before.currency, ratesToIls);
+        if (was == null || item.unitPrice !== was) return item;
+        const unitPrice = lineUnitPriceInCurrency(product, after.vatRate, after.currency, ratesToIls);
+        if (unitPrice == null || unitPrice === item.unitPrice) return item;
+        return { ...item, unitPrice, total: lineTotal({ ...item, unitPrice }) };
+      }),
+    );
+  }
+
+  function changeVatInclusive(next: boolean) {
+    setVatInclusive(next);
+    repriceItemLines(
+      { vatRate: vatRateForInclusive(vatInclusive), currency },
+      { vatRate: vatRateForInclusive(next), currency },
+    );
+  }
+
+  function changeCurrency(next: string) {
+    setCurrency(next);
+    repriceItemLines({ vatRate, currency }, { vatRate, currency: next });
   }
 
   function addItem() {
@@ -403,11 +510,16 @@ export function CreateInvoiceForm({
     setItems((prev) => prev.filter((_, i) => i !== index));
   }
 
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  const vatAmount = Math.round(subtotal * (vatRate / 100) * 100) / 100;
+  // Lines are rounded to the cent and the subtotal is their sum, so the
+  // document adds up line by line. VAT is taken from the unrounded amounts:
+  // an item priced 100 including VAT sits on its line as 84.7458, and this
+  // is what brings the customer's total back to exactly 100.00.
+  const subtotal = roundCents(items.reduce((sum, item) => sum + lineTotal(item), 0));
+  const exactSubtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const vatAmount = roundCents(exactSubtotal * (vatRate / 100));
   const paymentsSum =
     Math.round(payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0) * 100) / 100;
-  const total = subtotal + vatAmount;
+  const total = roundCents(subtotal + vatAmount);
 
   const threshold = getThresholdForDate(new Date(invoiceDate));
   const isAboveThreshold = currency === "ILS" && subtotal >= threshold;
@@ -453,7 +565,7 @@ export function CreateInvoiceForm({
     customerTaxId: customerTaxId || undefined,
     items: items.map((item) => ({
       ...item,
-      total: item.quantity * item.unitPrice,
+      total: lineTotal(item),
     })),
     subtotal,
     vatRate,
@@ -592,7 +704,7 @@ export function CreateInvoiceForm({
           dueDate: dueDate || undefined,
           items: items.map((item) => ({
             ...item,
-            total: item.quantity * item.unitPrice,
+            total: lineTotal(item),
           })),
           subtotal: subtotal.toFixed(2),
           vatRate: vatRate.toFixed(2),
@@ -611,6 +723,32 @@ export function CreateInvoiceForm({
         setError(e instanceof Error ? e.message : cf.errors.createFailed);
       }
     });
+  }
+
+  /** Under a line that came from a saved item: where its price stands. */
+  function lineHint(item: InvoiceLineItem) {
+    const product = item.productId
+      ? products.find((p) => p.id === item.productId)
+      : undefined;
+    if (!product || product.unitPrice == null) return null;
+    const pk = dict.products.picker;
+    const expected = lineUnitPriceInCurrency(product, vatRate, currency, ratesToIls);
+    const saved = `${money(Number(product.unitPrice))} ${product.currency}`;
+    if (expected == null) {
+      // Another currency and no rate to convert with.
+      return (
+        <p className="text-xs text-amber-700">
+          {format(pk.otherCurrency, { currency: product.currency, docCurrency: currency })}
+        </p>
+      );
+    }
+    const text =
+      item.unitPrice !== expected
+        ? format(product.priceIncludesVat ? pk.listPriceInclVat : pk.listPrice, { price: saved })
+        : product.currency !== currency
+          ? format(product.priceIncludesVat ? pk.convertedInclVat : pk.converted, { price: saved })
+          : null;
+    return text ? <p className="text-xs text-muted-foreground">{text}</p> : null;
   }
 
   return (
@@ -1063,7 +1201,7 @@ export function CreateInvoiceForm({
                     <Label className="text-xs">{cf.vatLabel}</Label>
                     <Select
                       value={vatInclusive ? "with" : "without"}
-                      onValueChange={(v) => setVatInclusive(v === "with")}
+                      onValueChange={(v) => changeVatInclusive(v === "with")}
                     >
                       <SelectTrigger data-voice-field="vat" data-voice-select="true" data-highlight="doc-vat">
                         <SelectValue />
@@ -1080,7 +1218,7 @@ export function CreateInvoiceForm({
                     <Label className="text-xs">{cf.currencyLabel}</Label>
                     <Select
                       value={currency}
-                      onValueChange={setCurrency}
+                      onValueChange={changeCurrency}
                       disabled={Boolean(forInvoice) || Boolean(forSource)}
                     >
                       <SelectTrigger
@@ -1129,21 +1267,37 @@ export function CreateInvoiceForm({
                     key={i}
                     className="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50/60 p-2 sm:flex-row sm:items-start sm:border-0 sm:bg-transparent sm:p-0"
                   >
-                    <Input
-                      placeholder={cf.itemDescriptionPh}
-                      value={item.description}
-                      onChange={(e) => updateItem(i, "description", e.target.value)}
-                      maxLength={MAX_LINE_DESCRIPTION_LENGTH}
-                      className="flex-1"
-                      data-voice-field={i === 0 ? "itemDescription" : `itemDescription-${i}`}
-                      data-highlight={i === 0 ? "doc-item-description" : undefined}
-                    />
+                    <div className="flex-1 space-y-1">
+                      <ProductLineInput
+                        placeholder={
+                          products.length > 0
+                            ? dict.products.picker.placeholder
+                            : cf.itemDescriptionPh
+                        }
+                        value={item.description}
+                        onChange={(text) => updateItem(i, "description", text)}
+                        products={products}
+                        onPick={(product) => applyProduct(i, product)}
+                        onSaveAsItem={
+                          canManageProducts
+                            ? (name) => setSaveAsItem({ index: i, name })
+                            : undefined
+                        }
+                        maxLength={MAX_LINE_DESCRIPTION_LENGTH}
+                        voiceField={i === 0 ? "itemDescription" : `itemDescription-${i}`}
+                        highlight={i === 0 ? "doc-item-description" : undefined}
+                      />
+                      {lineHint(item)}
+                    </div>
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"
                         placeholder={cf.itemQuantityPh}
                         value={item.quantity || ""}
                         onChange={(e) => updateItem(i, "quantity", e.target.value)}
+                        ref={(el) => {
+                          quantityRefs.current[i] = el;
+                        }}
                         className="w-full min-w-0 sm:w-20"
                         data-voice-field={i === 0 ? "itemQuantity" : `itemQuantity-${i}`}
                       />
@@ -1156,7 +1310,7 @@ export function CreateInvoiceForm({
                         data-voice-field={i === 0 ? "itemPrice" : `itemPrice-${i}`}
                       />
                       <div className="flex w-24 shrink-0 items-center justify-end text-sm font-medium">
-                        {(item.quantity * item.unitPrice).toLocaleString()}
+                        {money(lineTotal(item))}
                       </div>
                       <Button
                         variant="ghost"
@@ -1191,17 +1345,17 @@ export function CreateInvoiceForm({
                 <div className="mt-4 space-y-1 border-t pt-3 text-sm">
                   <div className="flex justify-between">
                     <span className="text-gray-500">{cf.subtotalLabel}</span>
-                    <span>{subtotal.toLocaleString()}</span>
+                    <span>{money(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">
                       {format(cf.vatRowLabel, { rate: vatRate })}
                     </span>
-                    <span>{vatAmount.toLocaleString()}</span>
+                    <span>{money(vatAmount)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-1 font-bold">
                     <span>{cf.totalLabel}</span>
-                    <span>{total.toLocaleString()} {currency}</span>
+                    <span>{money(total)} {currency}</span>
                   </div>
                 </div>
               </CardContent>
@@ -1298,6 +1452,45 @@ export function CreateInvoiceForm({
             </div>
           </div>
         </div>
+      )}
+      {saveAsItem && (
+        <ProductFormDialog
+          key={`${saveAsItem.index}:${saveAsItem.name}`}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSaveAsItem(null);
+          }}
+          initial={{
+            name: saveAsItem.name,
+            unitPrice: items[saveAsItem.index]?.unitPrice
+              ? String(roundCents(items[saveAsItem.index].unitPrice))
+              : undefined,
+            currency,
+          }}
+          onSaved={(product) => {
+            setProducts((prev) => [product, ...prev]);
+            // Link the line to the new item without touching what the user
+            // already typed there.
+            const price = lineUnitPriceInCurrency(product, vatRate, currency, ratesToIls);
+            setItems((prev) =>
+              prev.map((item, i) =>
+                i === saveAsItem.index
+                  ? {
+                      ...item,
+                      // A line with no price yet takes the one just saved.
+                      ...(!item.unitPrice && price != null
+                        ? { unitPrice: price, total: lineTotal({ ...item, unitPrice: price }) }
+                        : {}),
+                      productId: product.id,
+                      ...(product.sku ? { sku: product.sku } : {}),
+                      ...(product.unit ? { unit: product.unit } : {}),
+                    }
+                  : item,
+              ),
+            );
+            setSaveAsItem(null);
+          }}
+        />
       )}
     </div>
   );

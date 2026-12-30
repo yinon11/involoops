@@ -36,7 +36,15 @@ export default function AppLayout() {
         <Stack.Screen name="invoice/new" options={{ presentation: "modal" }} />
         <Stack.Screen name="expense/[id]" />
         <Stack.Screen name="document/[id]" />
-        <Stack.Screen name="customers" />
+        <Stack.Screen name="insights" />
+        <Stack.Screen
+          name="new-document"
+          options={{
+            presentation: "transparentModal",
+            animation: "fade",
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
         <Stack.Screen name="duplicates" />
         <Stack.Screen name="switch-business" />
         <Stack.Screen name="business-details" />

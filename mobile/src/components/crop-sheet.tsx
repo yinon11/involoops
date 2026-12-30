@@ -39,7 +39,7 @@ export function CropSheet({
   onCropped: (nextUri: string) => void;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);

@@ -43,6 +43,7 @@ export type VerifyDocumentResult =
       signedAt: Date;
       keyId: string;
       canonicalJson: CanonicalDocument;
+      documentType: CanonicalDocument["documentType"];
       formattedNumber: string;
       businessEntityLegalName: string;
       customerName: string | null;
@@ -213,6 +214,7 @@ export async function verifyDocumentSignature(
     signedAt: signature.signedAt,
     keyId: signature.keyId,
     canonicalJson: storedCanonical,
+    documentType: storedCanonical.documentType,
     formattedNumber: storedCanonical.formattedNumber,
     businessEntityLegalName: storedCanonical.businessEntity.legalName,
     customerName: storedCanonical.customer.id

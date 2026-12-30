@@ -19,6 +19,7 @@ export const HELP_ROUTES = {
   "new-credit": "/outbound/new-credit",
   collections: "/outbound/collections",
   clients: "/customers",
+  items: "/outbound/products",
   "tax-estimates": "/outbound/tax-estimates",
   "uniform-structure": "/outbound/uniform-structure",
   hashavshevet: "/outbound/hashavshevet",
@@ -50,6 +51,7 @@ const DETAIL_PAGES: [RegExp, string][] = [
   [/^\/invoices\/[^/]+$/, "invoice-detail"],
   [/^\/customers\/import$/, "clients-import"],
   [/^\/customers\/[^/]+$/, "client-detail"],
+  [/^\/outbound\/products\/import$/, "items-import"],
   [/^\/vendors\/[^/]+$/, "vendor-detail"],
   [/^\/outbound\/projects\/[^/]+$/, "project-detail"],
   [/^\/outbound\/payment-links\/new$/, "payment-link-new"],
@@ -57,7 +59,7 @@ const DETAIL_PAGES: [RegExp, string][] = [
   [/^\/settings\/payments\/grow$/, "payments-grow"],
   [/^\/outbound\/[^/]+\/credit$/, "new-credit"],
   [
-    /^\/outbound\/(?!new$|new-credit$|collections$|tax-estimates$|uniform-structure$|hashavshevet|projects|payment-links)[^/]+$/,
+    /^\/outbound\/(?!new$|new-credit$|collections$|tax-estimates$|uniform-structure$|hashavshevet|projects|products|payment-links)[^/]+$/,
     "document",
   ],
 ];

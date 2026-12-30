@@ -459,8 +459,20 @@ async function markRefreshFailure(
   const message =
     apiErr?.itaMessage ?? (err instanceof Error ? err.message : String(err));
 
+  // A failure where ITA never answered (network down, proxy unreachable,
+  // timeout) or answered with a server error says nothing about the
+  // refresh token, so the connection stays ACTIVE and the next
+  // `shaam-refresh-tokens` run tries again. Only ITA refusing the token
+  // ends it. Before this, one network blip on 2026-12-15 put every
+  // connected business in ERROR, which nothing ever retries.
+  const transient =
+    apiErr === null ||
+    apiErr.httpStatus === 0 ||
+    apiErr.httpStatus === 429 ||
+    apiErr.httpStatus >= 500;
+
   const newStatus: ShaamAuthorizationStatus =
-    apiErr?.httpStatus === 401 ? "EXPIRED" : "ERROR";
+    apiErr?.httpStatus === 401 ? "EXPIRED" : transient ? row.status : "ERROR";
 
   await tx
     .update(shaamAuthorizations)

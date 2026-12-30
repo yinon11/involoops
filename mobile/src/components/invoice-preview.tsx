@@ -128,9 +128,15 @@ function pdfPageHtml(base64: string): string {
       var unscaled = page.getViewport({ scale: 1 });
       var width = document.documentElement.clientWidth || unscaled.width;
       var viewport = page.getViewport({ scale: width / unscaled.width });
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise.then(function () {
+      // Draw at the screen's real pixel density (about 3x on phones), not
+      // in CSS pixels, or the page is upscaled and comes out blurry.
+      var ratio = Math.min(window.devicePixelRatio || 1, 4);
+      var sharp = page.getViewport({ scale: (width / unscaled.width) * ratio });
+      canvas.width = Math.floor(sharp.width);
+      canvas.height = Math.floor(sharp.height);
+      canvas.style.width = viewport.width + "px";
+      canvas.style.height = viewport.height + "px";
+      return page.render({ canvasContext: canvas.getContext("2d"), viewport: sharp }).promise.then(function () {
         if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage("h:" + Math.ceil(viewport.height));
       });
     }).catch(fail);

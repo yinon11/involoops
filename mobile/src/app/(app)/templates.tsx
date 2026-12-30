@@ -25,7 +25,7 @@ function isHttp(value: string | null): value is string {
 
 export default function TemplatesScreen() {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [rows, setRows] = useState<TemplateRow[] | null>(null);
   const [logo, setLogo] = useState("");
   const [error, setError] = useState<string | null>(null);

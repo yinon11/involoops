@@ -3,7 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { ShieldCheck, ShieldAlert, ShieldX } from "lucide-react";
 
 export const metadata = {
-  title: "Verify invoice",
+  title: "Verify document",
   robots: { index: false, follow: false },
 };
 
@@ -42,6 +42,10 @@ export default async function VerifyDocumentPage({
           </p>
 
           <dl className="divide-y text-sm">
+            <Row
+              label={dict.verify.field.documentType}
+              value={dict.documents.type[result.documentType]}
+            />
             <Row label={dict.verify.field.formattedNumber} value={result.formattedNumber} mono />
             <Row label={dict.verify.field.issuer} value={result.businessEntityLegalName} />
             <Row

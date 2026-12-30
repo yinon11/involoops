@@ -18,18 +18,18 @@ export function demoAssistants(locale: Locale): DemoAssistant[] {
     videos: t.demo.videos.map((video, idx) => {
       // The Claude cut predates the ChatGPT one and keeps its file names.
       const file = `/videos/involoops-${assistant.id === "claude" ? "" : `${assistant.id}-`}${video.key}-${locale}`;
-      // Bumped when the Hebrew Claude MP4s were re-encoded, to skip stale caches.
-      const version = assistant.id === "claude" && locale === "he" ? "?v=3" : "";
+      // Bumped when the Hebrew Claude files change, to skip stale caches.
+      const version = assistant.id === "claude" && locale === "he" ? "?v=4" : "";
       return {
         key: video.key,
         label: video.label,
         title: video.title,
         body: assistant.videos[idx].body,
         duration: assistant.videos[idx].duration,
-        poster: `${file}-cover.jpg`,
+        poster: `${file}-cover.jpg${version}`,
         sources: [
           { src: `${file}.mp4${version}`, type: 'video/mp4; codecs="avc1.640032, mp4a.40.2"' },
-          { src: `${file}.webm`, type: 'video/webm; codecs="vp9, opus"' },
+          { src: `${file}.webm${version}`, type: 'video/webm; codecs="vp9, opus"' },
         ],
       };
     }),

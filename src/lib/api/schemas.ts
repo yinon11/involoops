@@ -29,6 +29,7 @@ import {
 } from "@/lib/invoices/expense-category";
 import { TEMPLATE_DESIGN_IDS } from "@/types/template";
 import { CUSTOMER_LIMITS } from "@/lib/customers/limits";
+import { PRODUCT_KIND_VALUES, PRODUCT_LIMITS } from "@/lib/products/rules";
 
 const decimal = z
   .string()
@@ -170,6 +171,134 @@ export const customerBulkMcpSchema = customerBulkSchema.extend({
     .min(1)
     .max(CUSTOMER_BULK_MAX_ITEMS)
     .describe(customerBulkSchema.shape.customers.description ?? ""),
+});
+
+// ---------- Product (saved item) ----------
+
+export const productCreateSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(PRODUCT_LIMITS.name)
+    .meta({ example: "Development hour" })
+    .describe("Item name. Required. This is what search matches first; it need not be unique."),
+  description: z
+    .string()
+    .max(PRODUCT_LIMITS.description)
+    .describe(
+      "Longer text to put on the document line. When empty, the name is used.",
+    )
+    .optional()
+    .nullable(),
+  sku: z
+    .string()
+    .max(PRODUCT_LIMITS.sku)
+    .meta({ example: "HOUR-DEV" })
+    .describe(
+      "The business's own item code. Unique per account, compared " +
+        "case-insensitively. Never printed on a document.",
+    )
+    .optional()
+    .nullable(),
+  barcode: z
+    .string()
+    .max(32)
+    .meta({ example: "7290000000008" })
+    .describe(
+      "EAN-8, UPC-A, EAN-13 or GTIN-14: digits only (spaces and dashes are " +
+        "dropped), with a valid check digit. Unique per account.",
+    )
+    .optional()
+    .nullable(),
+  unit_price: z
+    .number()
+    .min(0)
+    .max(PRODUCT_LIMITS.maxPrice)
+    .describe(
+      "Saved price, rounded to 2 decimals. Read `price_includes_vat` to know " +
+        "what it contains. `null` means no saved price.",
+    )
+    .optional()
+    .nullable(),
+  price_includes_vat: z
+    .boolean()
+    .describe(
+      "`true` when `unit_price` already contains VAT (a shelf price). " +
+        "Document lines are always before VAT, so use the " +
+        "`line_unit_price` returned with the item when filling a line. Default `false`.",
+    )
+    .optional(),
+  currency: currencyCode
+    .describe("Currency of `unit_price`. One price in one currency per item. Default `ILS`.")
+    .optional(),
+  unit: z
+    .string()
+    .max(PRODUCT_LIMITS.unit)
+    .meta({ example: "hour" })
+    .describe("Unit of measure as free text: hour, unit, kg, month.")
+    .optional()
+    .nullable(),
+  kind: z
+    .enum(PRODUCT_KIND_VALUES)
+    .describe("`service` (default) or `goods`.")
+    .optional(),
+  active: z
+    .boolean()
+    .describe("`false` archives the item: it stays readable but is no longer suggested.")
+    .optional(),
+});
+export type ProductCreate = z.infer<typeof productCreateSchema>;
+
+export const productUpdateSchema = productCreateSchema.partial();
+export type ProductUpdate = z.infer<typeof productUpdateSchema>;
+
+export const PRODUCT_BULK_MAX_ITEMS = 500;
+
+/**
+ * `POST /products/bulk`. Items are validated one by one in the handler, so
+ * one bad item fails alone; the array bound is enforced here.
+ */
+export const productBulkSchema = z.object({
+  products: z
+    .array(z.unknown())
+    .min(1)
+    .max(PRODUCT_BULK_MAX_ITEMS)
+    .describe(
+      `Up to ${PRODUCT_BULK_MAX_ITEMS} items, each shaped like the ` +
+        "`POST /products` body. Results come back in the same order.",
+    ),
+  on_duplicate: z
+    .enum(["skip", "update"])
+    .default("skip")
+    .describe(
+      "What to do when an item matches an existing one (by `sku`, then " +
+        "`barcode`, then case-insensitive `name`). `skip` leaves the existing " +
+        "item unchanged; `update` overwrites its fields with the item's " +
+        "non-empty values. Archived state is never changed by a bulk call.",
+    ),
+});
+export type ProductBulk = z.infer<typeof productBulkSchema>;
+
+/** Docs-only twin of `productBulkSchema` with the item shape spelled out. */
+export const productBulkDocSchema = productBulkSchema.extend({
+  products: z.array(productCreateSchema).min(1).max(PRODUCT_BULK_MAX_ITEMS),
+});
+
+/** MCP input for `bulk_create_products`: loose items, checked one by one. */
+const productBulkLooseItem = z.looseObject(
+  Object.fromEntries(
+    Object.entries(productCreateSchema.shape).map(([key, field]) => {
+      const loose = z.unknown().describe(describedText(field));
+      return [key, key === "name" ? loose : loose.optional()];
+    }),
+  ),
+);
+export const productBulkMcpSchema = productBulkSchema.extend({
+  products: z
+    .array(productBulkLooseItem)
+    .min(1)
+    .max(PRODUCT_BULK_MAX_ITEMS)
+    .describe(productBulkSchema.shape.products.description ?? ""),
 });
 
 // ---------- Template ----------
@@ -337,6 +466,23 @@ const lineItem = z
         "Line subtotal excluding VAT (`quantity * unitPrice`). The server " +
           "re-derives totals; this is sent for validation and SHAAM canonicalisation.",
       ),
+    productId: z
+      .string()
+      .uuid()
+      .describe(
+        "Optional saved item this line was filled from (`GET /products`). " +
+          "A reference only: `description` and `unitPrice` are still sent and " +
+          "may differ from the item. Must belong to the account, else 422.",
+      )
+      .optional(),
+    sku: z
+      .string()
+      .max(PRODUCT_LIMITS.sku)
+      .describe(
+        "Alternative to `productId`: the item's SKU. Resolved to the item on " +
+          "save; an unknown SKU is a 422.",
+      )
+      .optional(),
   })
   .describe(
     "A single line on the invoice. Note the camelCase keys (`unitPrice`) — " +

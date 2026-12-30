@@ -15,6 +15,7 @@ import { isDisposableEmail } from "@/lib/email/disposable";
 import { sendNewUserSignupNotification } from "@/lib/email/transactional";
 import { issueEmailVerificationToken } from "@/actions/email-verification-actions";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { signupsClosed } from "@/lib/auth/signups";
 import { localePath } from "@/lib/seo/metadata";
 
 /**
@@ -66,6 +67,9 @@ const loginSchema = z.object({
  */
 export async function signupAction(formData: FormData) {
   const dict = await getDictionary();
+  if (signupsClosed()) {
+    return { error: dict.errors.signupsClosed };
+  }
   const rawData = {
     name: formData.get("name") as string,
     email: formData.get("email") as string,

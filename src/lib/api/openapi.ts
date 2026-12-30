@@ -14,6 +14,9 @@
 import { z } from "zod";
 import {
   customerBulkDocSchema,
+  productBulkDocSchema,
+  productCreateSchema,
+  productUpdateSchema,
   customerCreateSchema,
   customerUpdateSchema,
   outboundInvoiceCreateSchema,
@@ -184,6 +187,83 @@ const customerBulkResult: JsonSchema = {
   },
 };
 
+const productResponse: JsonSchema = {
+  type: "object",
+  required: [
+    "object", "id", "name", "price_includes_vat", "currency", "kind", "active",
+    "created_at", "updated_at",
+  ],
+  properties: {
+    object: { type: "string", const: "product" },
+    id: uuid,
+    name: { type: "string", example: "Development hour" },
+    description: nullable({ type: "string" }),
+    sku: nullable({ type: "string", example: "HOUR-DEV" }),
+    barcode: nullable({ type: "string", example: "7290000000008" }),
+    unit_price: nullable({
+      type: "number",
+      description: "Saved price. See `price_includes_vat` for what it contains.",
+    }),
+    price_includes_vat: { type: "boolean" },
+    line_unit_price: nullable({
+      type: "number",
+      description:
+        "The before-VAT unit price to put on a line of a document that " +
+        "charges VAT at the statutory rate: `unit_price` itself, or with VAT " +
+        "taken out when `price_includes_vat` is true (up to 4 decimals, so " +
+        "the document total lands back on the saved price). On a document " +
+        "without VAT, use `unit_price`.",
+    }),
+    currency: { type: "string", example: "ILS" },
+    unit: nullable({ type: "string", example: "hour" }),
+    kind: { type: "string", enum: ["service", "goods"] },
+    active: { type: "boolean", description: "`false` when archived." },
+    created_at: nullable(isoDateTime),
+    updated_at: nullable(isoDateTime),
+  },
+};
+
+const productBulkResult: JsonSchema = {
+  ...customerBulkResult,
+  properties: {
+    ...(customerBulkResult.properties as Record<string, JsonSchema>),
+    data: {
+      type: "array",
+      description: "One entry per input item, in input order.",
+      items: {
+        type: "object",
+        required: ["index", "status"],
+        properties: {
+          index: { type: "integer", description: "Position of the item in the request." },
+          status: { type: "string", enum: ["created", "updated", "skipped", "failed"] },
+          id: { ...uuid, description: "The created, updated or matched item." },
+          matched_by: {
+            type: "string",
+            enum: ["sku", "barcode", "name", "earlier_item"],
+            description:
+              "Why an item matched an existing one. `earlier_item`: an earlier " +
+              "item in the same request already created it.",
+          },
+          error: {
+            type: "object",
+            properties: {
+              code: { type: "string", example: "validation_failed" },
+              title: { type: "string" },
+              errors: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { path: { type: "string" }, message: { type: "string" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 const lineItem: JsonSchema = {
   type: "object",
   required: ["description", "quantity", "unitPrice", "total"],
@@ -192,6 +272,12 @@ const lineItem: JsonSchema = {
     quantity: { type: "number" },
     unitPrice: { type: "number" },
     total: { type: "number" },
+    productId: {
+      ...uuid,
+      description: "Saved item the line was filled from, when there is one.",
+    },
+    sku: { type: "string", description: "That item's SKU, set by the server." },
+    unit: { type: "string", description: "That item's unit of measure, set by the server." },
   },
 };
 
@@ -300,6 +386,7 @@ const outboundInvoiceListRow: JsonSchema = {
     shaam_status: outboundInvoiceResponse.properties &&
       ((outboundInvoiceResponse.properties as JsonSchema).shaam_status as JsonSchema),
     allocation_number: nullable({ type: "string" }),
+    customer_id: nullable({ type: "string", format: "uuid" }),
     customer_name: nullable({ type: "string" }),
     created_at: nullable(isoDateTime),
   },
@@ -824,6 +911,7 @@ function buildBaseSpec(): Record<string, unknown> {
       { name: "Expenses" },
       { name: "Business entity" },
       { name: "Customers" },
+      { name: "Products" },
       { name: "Vendors" },
       { name: "Templates" },
       { name: "Outbound invoices" },
@@ -846,6 +934,11 @@ function buildBaseSpec(): Record<string, unknown> {
         CustomerUpdate: fromZod(customerUpdateSchema),
         CustomerBulk: fromZod(customerBulkDocSchema),
         CustomerBulkResult: customerBulkResult,
+        Product: productResponse,
+        ProductCreate: fromZod(productCreateSchema),
+        ProductUpdate: fromZod(productUpdateSchema),
+        ProductBulk: fromZod(productBulkDocSchema),
+        ProductBulkResult: productBulkResult,
         OutboundInvoice: outboundInvoiceResponse,
         OutboundInvoiceListRow: outboundInvoiceListRow,
         OutboundInvoiceCreate: fromZod(outboundInvoiceCreateSchema),
@@ -1387,6 +1480,127 @@ function buildBaseSpec(): Record<string, unknown> {
           parameters: [idParam, optionalIdempotencyKeyHeader],
           responses: {
             "204": { description: "Deleted." },
+            "404": problemResponse("Not found."),
+            ...standardErrors,
+          },
+        }),
+      },
+      "/products": {
+        get: op({
+          operationId: "products.list",
+          summary: "List products",
+          description:
+            "Cursor-paginated list of saved items (the catalogue used to fill " +
+            "document lines), newest first. `q` is a case-insensitive " +
+            "substring match on name, SKU, barcode and description. Archived " +
+            "items are left out unless `include_archived=true`.",
+          tags: ["Products"],
+          scope: "products:read",
+          parameters: [
+            cursorParam,
+            limitParam,
+            { ...searchQueryParam, description: "Case-insensitive substring search on name, SKU, barcode and description." },
+            {
+              in: "query",
+              name: "include_archived",
+              required: false,
+              schema: { type: "boolean" },
+              description: "Pass `true` to include archived items.",
+            },
+          ],
+          responses: {
+            "200": pageJsonResponse("Product"),
+            ...standardErrors,
+          },
+        }),
+        post: op({
+          operationId: "products.create",
+          summary: "Create product",
+          description:
+            "Saves an item you can reuse on document lines. Only `name` is " +
+            "required. `sku` and `barcode` must each be unique in the account " +
+            "(409 otherwise). A product is a shortcut, not inventory: a line " +
+            "filled from it keeps its own copy of the text and price, so " +
+            "editing the product never changes an existing document. The " +
+            "`Idempotency-Key` header is required.",
+          tags: ["Products"],
+          scope: "products:write",
+          parameters: [idempotencyKeyHeader],
+          requestBody: { schema: { $ref: "#/components/schemas/ProductCreate" } },
+          responses: {
+            "201": jsonResponse("Product", "Created"),
+            ...writeErrors,
+          },
+        }),
+      },
+      "/products/bulk": {
+        post: op({
+          operationId: "products.bulkCreate",
+          summary: "Bulk create products",
+          description:
+            "Create up to 500 items in one request. Each item has the " +
+            "`POST /products` shape and is validated on its own: a bad item " +
+            "comes back `failed` with its errors and the rest still go " +
+            "through. Items are matched against existing ones by `sku` " +
+            "(case-insensitive), then `barcode`, then case-insensitive `name`; " +
+            "`on_duplicate` decides whether a match is skipped (default) or " +
+            "updated with the item's non-empty fields. Results are per item, " +
+            "in input order, with HTTP 200 whenever the envelope is valid. " +
+            "Counts as one request against the rate limit. `Idempotency-Key` " +
+            "is required.",
+          tags: ["Products"],
+          scope: "products:write",
+          parameters: [idempotencyKeyHeader],
+          requestBody: { schema: { $ref: "#/components/schemas/ProductBulk" } },
+          responses: {
+            "200": jsonResponse("ProductBulkResult"),
+            ...writeErrors,
+          },
+        }),
+      },
+      "/products/{id}": {
+        get: op({
+          operationId: "products.get",
+          summary: "Get product",
+          description: "Fetch a single saved item by id.",
+          tags: ["Products"],
+          scope: "products:read",
+          parameters: [idParam],
+          responses: {
+            "200": jsonResponse("Product"),
+            "404": problemResponse("Not found."),
+            ...standardErrors,
+          },
+        }),
+        patch: op({
+          operationId: "products.update",
+          summary: "Update product",
+          description:
+            "Partial update — send only the fields you want to change. " +
+            "Documents already created keep the text and price they were " +
+            "given. Send `active: true` to restore an archived item.",
+          tags: ["Products"],
+          scope: "products:write",
+          parameters: [idParam, optionalIdempotencyKeyHeader],
+          requestBody: { schema: { $ref: "#/components/schemas/ProductUpdate" } },
+          responses: {
+            "200": jsonResponse("Product"),
+            "404": problemResponse("Not found."),
+            ...writeErrors,
+          },
+        }),
+        delete: op({
+          operationId: "products.archive",
+          summary: "Archive product",
+          description:
+            "Archives the item (`active: false`): it stays readable and keeps " +
+            "its id, but is no longer suggested or listed by default. Nothing " +
+            "is deleted, because document lines refer to it.",
+          tags: ["Products"],
+          scope: "products:write",
+          parameters: [idParam, optionalIdempotencyKeyHeader],
+          responses: {
+            "204": { description: "Archived." },
             "404": problemResponse("Not found."),
             ...standardErrors,
           },

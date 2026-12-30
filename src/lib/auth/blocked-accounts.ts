@@ -11,8 +11,6 @@ const BLOCKED_ACCOUNT_IDS: ReadonlySet<string> = new Set([
   // Linked to the two above (contact address, business name, timing).
   "fd082b90-f204-4b01-92f4-3056eba172d5",
   "7f50cb53-dd4b-46cc-8b66-9c1f5d9915a7",
-  // Issued 483 receipts through the API in its first three days, December 2026.
-  "b139b482-751b-477a-92ca-3327f7bcf39a",
 ]);
 
 /** For reports that check blocked accounts stayed quiet (`src/lib/usage/daily-digest.ts`). */

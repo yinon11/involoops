@@ -31,7 +31,7 @@ export function PickerSheet<T extends string>({
   footer?: ReactNode;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const insets = useSafeAreaInsets();
 
   return (

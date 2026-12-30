@@ -30,7 +30,7 @@ interface Group {
 export default function DuplicatesScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
   const [groups, setGroups] = useState<Group[] | null>(null);

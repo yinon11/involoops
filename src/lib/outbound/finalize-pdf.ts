@@ -122,6 +122,7 @@ export async function regenerateAndArchiveFinalPdf(params: {
     legalName: entity.legalName,
     osekMurshe: entity.osekMurshe,
     address: entity.address ?? null,
+    entityType: entity.entityType,
   });
 
   const resolvedLogoUrl = await resolveTemplateLogo(template?.logoUrl ?? null, {
@@ -386,6 +387,7 @@ export async function ensureCustomerCopyPdf(
       legalName: entity.legalName,
       osekMurshe: entity.osekMurshe,
       address: entity.address ?? null,
+      entityType: entity.entityType,
     }),
     logoUrl: resolvedLogoUrl,
   });

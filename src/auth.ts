@@ -23,6 +23,7 @@ import {
   LOCALE_AUTO_SET_COOKIE,
 } from "@/lib/i18n";
 import { localeFromRequest } from "@/lib/i18n/server";
+import { signupsClosed } from "@/lib/auth/signups";
 
 /** Marker field used to pass the pre-switch user id from authorize() to jwt(). */
 const SWITCH_ORIGINATOR_HINT = "__switchOriginatorId" as const;
@@ -441,7 +442,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (isBlockedAccount(user?.id)) return false;
       // A first Google sign-in creates an account: refuse a temporary address
       // then. Accounts that already exist keep signing in.
-      if (account?.provider === "google" && isDisposableEmail(user?.email)) {
+      // With SIGNUPS=off (sandbox) no address may create one.
+      if (
+        account?.provider === "google" &&
+        (signupsClosed() || isDisposableEmail(user?.email))
+      ) {
         const existing = await db.query.users.findFirst({
           where: eq(users.email, user.email!),
           columns: { id: true },

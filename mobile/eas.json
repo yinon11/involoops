@@ -21,6 +21,9 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://involoops.com"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },

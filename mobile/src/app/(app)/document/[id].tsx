@@ -14,7 +14,7 @@ import { InvoicePreview } from "@/components/invoice-preview";
 import { SectionCard } from "@/components/section-card";
 import { SendEmailCard } from "@/components/send-email-card";
 import { StatusPill } from "@/components/status-pill";
-import { Card, PrimaryButton } from "@/components/ui";
+import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { color, font, radius, space, text } from "@/theme";
 
 interface DocumentDetail {
@@ -34,6 +34,8 @@ interface DocumentDetail {
   notes: string | null;
   status: string;
   allocation_number: string | null;
+  /** What a receipt for this tax invoice may still cover; null when none can be issued. */
+  receipt_outstanding?: string | null;
 }
 
 function docTypeLabel(type: string, t: Copy): string {
@@ -60,7 +62,7 @@ export default function DocumentScreen() {
   const insets = useSafeAreaInsets();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -272,6 +274,21 @@ export default function DocumentScreen() {
               icon="share"
               disabled={sharing}
               onPress={() => void share()}
+            />
+          ) : null}
+          {doc.document_type === "TAX_INVOICE" && Number(doc.receipt_outstanding ?? 0) > 0 ? (
+            <SecondaryButton
+              label={t.receiptForThisInvoice}
+              onPress={() =>
+                router.push({
+                  pathname: "/invoice/new",
+                  params: {
+                    type: "RECEIPT",
+                    forInvoice: doc.id,
+                    ...(doc.customer_id ? { customer: doc.customer_id } : {}),
+                  },
+                })
+              }
             />
           ) : null}
           {canEmail ? (

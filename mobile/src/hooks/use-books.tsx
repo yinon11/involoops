@@ -88,7 +88,7 @@ export interface Books {
  */
 export function useBooks(limit = 100) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [records, setRecords] = useState<ExpenseRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

@@ -8,6 +8,7 @@ import {
   MAX_INVOICE_LINES,
   MAX_LINE_DESCRIPTION_LENGTH,
 } from "@/lib/documents/invoice-limits";
+import { PRODUCT_LIMITS } from "@/lib/products/rules";
 
 /**
  * MCP line item. Storage and the REST API keep `unitPrice`. These tools
@@ -35,6 +36,21 @@ const mcpLineItem = z
         "Line subtotal excluding VAT (`quantity * unit_price`). The server " +
           "re-derives totals; this is sent for validation and SHAAM canonicalisation.",
       ),
+    product_id: z
+      .string()
+      .uuid()
+      .describe(
+        "Optional saved item this line was filled from (`list_products`). A " +
+          "reference only: `description` and `unit_price` are still required " +
+          "and may differ from the item. Use the item's `line_unit_price` as " +
+          "`unit_price` on a document with VAT. Must belong to the account.",
+      )
+      .optional(),
+    sku: z
+      .string()
+      .max(PRODUCT_LIMITS.sku)
+      .describe("Alternative to `product_id`: the saved item's SKU. An unknown SKU is refused.")
+      .optional(),
   })
   .describe("A single line on the invoice. Use `unit_price`.");
 
@@ -69,23 +85,27 @@ type McpLineInput = {
   quantity: number;
   unit_price: number;
   total: number;
+  product_id?: string;
+  sku?: string;
 };
 
-/** Persist MCP lines with the stored camelCase key. */
+/** Persist MCP lines with the stored camelCase keys. */
 export function lineItemsForStorage(items: McpLineInput[]) {
-  return items.map(({ unit_price, ...rest }) => ({
+  return items.map(({ unit_price, product_id, ...rest }) => ({
     ...rest,
     unitPrice: unit_price,
+    ...(product_id ? { productId: product_id } : {}),
   }));
 }
 
 type StoredLine = {
   unitPrice?: number;
   unit_price?: number;
+  productId?: string;
   [key: string]: unknown;
 };
 
-/** MCP responses use `unit_price`. The stored key is not returned. */
+/** MCP responses use `unit_price` and `product_id`. The stored keys are not returned. */
 export function toMcpOutboundInvoice<T>(payload: T): T {
   if (payload == null || typeof payload !== "object" || !("items" in payload)) {
     return payload;
@@ -96,10 +116,11 @@ export function toMcpOutboundInvoice<T>(payload: T): T {
     ...payload,
     items: items.map((item) => {
       if (!item || typeof item !== "object") return item;
-      const { unitPrice, ...rest } = item as StoredLine;
+      const { unitPrice, productId, ...rest } = item as StoredLine;
       return {
         ...rest,
         unit_price: unitPrice ?? rest.unit_price,
+        ...(productId ? { product_id: productId } : {}),
       };
     }),
   };

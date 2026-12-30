@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as WebBrowser from "expo-web-browser";
 import { Icon, type IconName } from "@/components/icons";
 import {
   Card,
@@ -37,7 +38,7 @@ function initials(name: string): string {
 export default function AccountScreen() {
   const router = useRouter();
   const { session, signOut } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const { entity } = useBusiness();
   // The summary's capture strip answers "captured today" without pulling a
@@ -124,7 +125,7 @@ export default function AccountScreen() {
           label={t.invoiceTemplates}
           onPress={() => router.push("/templates" as Href)}
         />
-        <SettingRow icon="customers" label={t.customers} onPress={() => router.push("/customers")} />
+        <SettingRow icon="bars" label={t.insightsTitle} onPress={() => router.push("/insights" as Href)} />
       </RowGroup>
 
       <SectionLabel style={{ marginTop: 4 }}>{t.sectionConnections}</SectionLabel>
@@ -183,6 +184,17 @@ export default function AccountScreen() {
           label={t.signOut}
           onPress={() => {
             void signOut().then(() => router.replace("/login"));
+          }}
+        />
+        {/* Google Play requires a way to delete the account from inside the
+            app. The site's page explains what is erased and what tax law keeps,
+            and leads to the confirmation in Settings, which asks for the
+            password: a token on this phone alone is not enough to erase an
+            account. */}
+        <TextButton
+          label={t.deleteAccount}
+          onPress={() => {
+            void WebBrowser.openBrowserAsync(`${API_BASE}/${locale}/delete-account`);
           }}
         />
         <Text selectable style={text.captionSmall}>

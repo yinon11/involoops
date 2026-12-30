@@ -140,13 +140,21 @@ ssh -o BatchMode=yes "${REMOTE}" \
 # scripts have ended up committed-but-never-scheduled. Deploy never installs it automatically
 # (the ubuntu user's crontab is shared with other projects on the box); it only refuses to
 # let drift stay invisible.
+# The uptime ping (healthchecks.io "InvoloopsHealth") is appended by infra-loopitis-setup's
+# uptime/install-uptime-ping.sh with a secret URL, so the repo copy leaves it out; drop it (and its
+# "# involoops uptime" comment) from the server side before comparing. The weekly Docker cleanup
+# from the same repo IS in server/host-crontab, so its installer sees it and adds nothing.
+live_crontab() {
+  ssh -o BatchMode=yes "${REMOTE}" "crontab -l 2>/dev/null" \
+    | grep -v -e 'hc-ping\.com' -e '^# involoops uptime' || true
+}
 if [ -f "${ROOT}/server/host-crontab" ]; then
-  if ! ssh -o BatchMode=yes "${REMOTE}" "crontab -l 2>/dev/null" \
-      | diff -q - "${ROOT}/server/host-crontab" >/dev/null 2>&1; then
+  if ! live_crontab | diff -q - "${ROOT}/server/host-crontab" >/dev/null 2>&1; then
     echo "==> WARNING: host crontab on ${DEPLOY_HOST} differs from server/host-crontab:" >&2
-    ssh -o BatchMode=yes "${REMOTE}" "crontab -l 2>/dev/null" \
-      | diff -u --label "crontab -l (server)" --label "server/host-crontab (repo)" - "${ROOT}/server/host-crontab" >&2 || true
-    echo "    If the repo copy is the intended one: ssh ${DEPLOY_HOST} 'crontab ${DEPLOY_PATH}/server/host-crontab'" >&2
+    live_crontab \
+      | diff -u --label "crontab -l (server, uptime ping left out)" --label "server/host-crontab (repo)" - "${ROOT}/server/host-crontab" >&2 || true
+    echo "    Installing the repo copy replaces the WHOLE crontab and drops the uptime ping; re-add it after" >&2
+    echo "    with infra-loopitis-setup uptime/install-uptime-ping.sh. Install: ssh ${DEPLOY_HOST} 'crontab ${DEPLOY_PATH}/server/host-crontab'" >&2
   fi
 fi
 # ----------------------------------------------------------------------------------------------

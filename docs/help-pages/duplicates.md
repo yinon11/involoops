@@ -1,5 +1,20 @@
 # Duplicates (page key: duplicates, route /duplicates)
-Purpose: uploads that look like an invoice already on file, so the same bill is not recorded twice. A badge shows how many groups were found.
-Each group lists the matching invoices side by side. Decide which to keep and resolve the rest. When nothing is flagged the page says so.
-Typical questions: "why was my upload held back" (it looks like an existing invoice); "can I keep both" (yes if they really are two bills; mark it that way in the group).
+Purpose: catch the same supplier invoice recorded twice, so you don't count or pay it twice. Title "Duplicate Finder" ("מאתר כפילויות").
+Where: Expenses, Duplicates ("כפילויות").
+
+## How invoices are grouped
+Invoices land in one group when they share the same vendor, amount and date, or the same invoice number. The top line says how many groups and invoices were found.
+
+## Each group
+- Two invoices side by side, each with its file, upload date, status (approved, pending, rejected), invoice date, amount, VAT and description. With more than two in a group, the **First** and **Second** pickers choose which pair to compare.
+- **Open** opens an invoice in a new tab.
+- **Delete** removes that invoice and its file for good, after you confirm.
+- **Not duplicates** ("לא כפילויות") / **Not duplicates — keep all** ("לא כפילויות — שמור הכול"): they really are separate bills. The group stops showing, and any of them still pending is approved at the same time.
+
+When nothing is grouped: "No duplicates found".
+
+## Good to know
+At upload time the app also warns "Possible duplicate: another invoice has the same number". The Home page counts possible duplicates under "Needs your attention".
+
+Common questions: "can I keep both" (yes, Not duplicates); "which one should I delete" (usually the newer upload; compare the two files first).
 Go next: pending, invoices.

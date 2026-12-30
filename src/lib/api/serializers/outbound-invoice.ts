@@ -19,6 +19,8 @@ interface ListRow {
   allocationNumber: string | null;
   pdfKind: Row["pdfKind"];
   queuedDeliveryRecipient: string | null;
+  /** Optional so callers selecting an older projection still type-check. */
+  customerId?: string | null;
   customerName: string | null;
   createdAt: Date | null;
 }
@@ -59,6 +61,7 @@ export function serializeOutboundInvoiceListRow(r: ListRow) {
     pdf_includes_allocation_number:
       r.pdfKind === "final" && r.allocationNumber != null,
     queued_for_delivery: r.queuedDeliveryRecipient != null,
+    customer_id: r.customerId ?? null,
     customer_name: r.customerName,
     created_at: r.createdAt?.toISOString() ?? null,
   };

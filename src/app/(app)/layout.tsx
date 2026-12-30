@@ -167,6 +167,7 @@ export default async function AppLayout({
           hashavshevet: dict.shell.creator.nav.hashavshevet,
           itaIntegration: dict.shell.creator.nav.itaIntegration,
           itaGuide: dict.shell.creator.nav.tutorial,
+          faq: dict.shell.app.faq,
           general: dict.shell.app.settings,
           businessDetails: dict.shell.creator.nav.businessDetails,
           template: dict.shell.creator.nav.template,
@@ -174,6 +175,7 @@ export default async function AppLayout({
           developers: dict.shell.creator.nav.developers,
           payments: dict.payments.pageTitle,
           paymentLinks: dict.paymentLinks.navLabel,
+          products: dict.products.navLabel,
         }}
       >
         <InvoiceUploadProvider key={user.id} userId={user.id}>

@@ -1,6 +1,6 @@
 # Settings, billing, and security
 
-*Business identity, how the PDF looks, who pays for the hosted service, and how you sign in.*
+*Business identity, how the PDF looks, AI scanning limits, and how you sign in.*
 
 ## Business details and template
 
@@ -14,13 +14,13 @@ Invitations and capabilities are **Settings → Team**. The full description is 
 
 Use your own password. Turn on multi-factor authentication from the security section of Settings when you want a second step at login. Google sign-in, when the server has it enabled, is an alternative to the password, not a second account.
 
-## Billing
+## No plans or subscriptions
 
-On the hosted InvoLoops service, the plan and payment method are under Settings. A self-hosted install does not bill you through this screen; whoever runs the server decides that.
+InvoLoops has no paid plans or subscriptions. The one limit is a monthly cap on AI scanning of supplier invoices (expenses). When you reach it, uploads show "Monthly invoice limit reached" until the next month.
 
 ## Your own AI key
 
-Expense extraction can use the server's key or a key you paste under Settings. The key is stored encrypted. Without any key, image-only scans are not read automatically. Text PDFs can still be processed.
+To scan more, paste your own Claude (Anthropic) API key in **Settings → Billing**, in the "Your Claude API key (BYOK)" card. With your own key the cap is 500 invoices a month, and Anthropic bills you for the scanning directly. The key is stored encrypted. Without any key, image-only scans are not read automatically. Text PDFs can still be processed.
 
 ## Export and deletion
 

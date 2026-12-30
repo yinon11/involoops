@@ -23,7 +23,7 @@ export function SendEmailCard({
   defaultRecipient: string;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [recipient, setRecipient] = useState(defaultRecipient);
   const [sendPending, setSendPending] = useState(false);
   const [sent, setSent] = useState(false);

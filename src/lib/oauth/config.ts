@@ -129,6 +129,8 @@ export const SCOPE_LABELS: Record<string, string> = {
   "outbound:issue": "Issue, send, and credit invoices on your behalf",
   "customers:read": "Read your customers",
   "customers:write": "Create and edit customers",
+  "products:read": "Read your saved items",
+  "products:write": "Create and edit saved items",
   "templates:read": "Read your invoice templates",
   "templates:write": "Edit your invoice templates",
   "invoices:read": "Read your expenses and incoming invoices",

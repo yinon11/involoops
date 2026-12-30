@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Build an installable Android APK on this machine and leave it in mobile/.
+# Build the Android app on this machine and leave it in mobile/.
 #
 # Usage (from the repo root):
-#   ./mobile_deploy.sh
+#   ./mobile_deploy.sh          # APK to install on a phone by hand
+#   ./mobile_deploy.sh store    # AAB to upload to Google Play
 #
 # Compiles on this machine (`eas build --local`). Does not create an Expo
 # project. The app is already @ttp-go/involoops; app.json in mobile/ carries
@@ -10,6 +11,9 @@
 #
 # Requires the Android SDK at $ANDROID_HOME (default $HOME/Android/Sdk).
 # The APK is mobile/build-<timestamp>.apk. Copy it to the phone and open it.
+# The AAB is mobile/build-<timestamp>.aab. Upload it in Play Console. The
+# store build raises android.versionCode in mobile/app.json by one (Play
+# refuses a code it has seen); commit that change after every store build.
 
 set -euo pipefail
 
@@ -39,4 +43,12 @@ grep -v '^org.gradle.jvmargs=' "$GRADLE_PROPS" > "$GRADLE_PROPS.tmp" || true
 printf 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError\n' >> "$GRADLE_PROPS.tmp"
 mv "$GRADLE_PROPS.tmp" "$GRADLE_PROPS"
 
-exec npx --yes eas-cli@latest build -p android --profile preview --local
+PROFILE="preview"
+if [[ "${1:-}" == "store" ]]; then
+  PROFILE="production"
+elif [[ -n "${1:-}" ]]; then
+  echo "Unknown argument: $1 (use no argument, or 'store')." >&2
+  exit 1
+fi
+
+exec npx --yes eas-cli@latest build -p android --profile "$PROFILE" --local

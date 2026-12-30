@@ -50,6 +50,7 @@ type ScopeGroupKey =
   | "me"
   | "outbound"
   | "customers"
+  | "products"
   | "templates"
   | "invoices"
   | "vendors"
@@ -64,6 +65,7 @@ const SCOPE_GROUPS: { key: ScopeGroupKey; scopes: string[] }[] = [
     scopes: ["outbound:read", "outbound:write", "outbound:issue"],
   },
   { key: "customers", scopes: ["customers:read", "customers:write"] },
+  { key: "products", scopes: ["products:read", "products:write"] },
   { key: "templates", scopes: ["templates:read", "templates:write"] },
   { key: "invoices", scopes: ["invoices:read", "invoices:write"] },
   { key: "vendors", scopes: ["vendors:read", "vendors:write"] },

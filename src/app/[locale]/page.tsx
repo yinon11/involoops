@@ -759,7 +759,8 @@ export default async function HomePage() {
                           {level}
                         </th>
                         <td className="py-3 pe-4 text-muted-foreground">{when}</td>
-                        <td className="py-3 font-semibold text-teal-700">{perDay}</td>
+                        <td className="py-3 pe-4 font-semibold text-teal-700">{perDay}</td>
+                        <td className="py-3 font-semibold text-foreground">{t.pricing.limits.price}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -845,6 +846,14 @@ export default async function HomePage() {
               </details>
             ))}
           </div>
+          <p className="mt-6 text-center">
+            <Link
+              href={localePath("/faq", locale)}
+              className="text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary/80"
+            >
+              {t.faq.allQuestions}
+            </Link>
+          </p>
         </section>
 
         {/* Final CTA ----------------------------------------------------- */}

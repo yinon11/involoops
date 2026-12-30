@@ -118,6 +118,7 @@ export function buildTemplateConfig({
     businessName: issuer.name,
     businessAddress: issuer.address,
     businessTaxId: issuer.taxId ?? "",
+    businessEntityType: issuer.entityType ?? null,
     ...contact,
     showVatBreakdown: template?.showVatBreakdown ?? true,
     showBankDetails: template?.showBankDetails ?? false,

@@ -21,7 +21,7 @@ const TYPES: EntityType[] = [
 
 export default function BusinessDetailsScreen() {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const { entity, ready, reload } = useBusiness();
   const [legalName, setLegalName] = useState("");
   const [legalNameEn, setLegalNameEn] = useState("");

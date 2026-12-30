@@ -60,6 +60,11 @@ jobs:
       - name: Customer import unit tests
         run: npm run test:customer-import
 
+      # Saved items: field rules, the VAT price conversion, and the
+      # spreadsheet import / export round trip.
+      - name: Product unit tests
+        run: npm run test:products
+
   # The verify harnesses. The reconciliation one is the reason this job
   # exists: it checks a SQL predicate, which is exactly the kind of thing
   # that keeps composing cleanly while matching the wrong rows.
@@ -119,6 +124,9 @@ jobs:
         run: npx tsx scripts/verify-help-actions.ts
         env:
           NODE_OPTIONS: --require ./scripts/stub-server-only.cjs
+
+      - name: Help-agent knowledge sources in step (FAQ he/en, screen guides)
+        run: npx tsx scripts/build-help-agent-kb.ts
 
       - name: Verify PCN874 file (needs the database)
         run: npx tsx scripts/verify-pcn874.ts

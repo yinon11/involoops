@@ -5,6 +5,7 @@ import {
   callerFromUserId,
   deleteOutboundInvoiceOp,
   getOutboundInvoiceByIdOp,
+  getReceiptParentForCreate,
   updateOutboundInvoiceDraftOp,
 } from "@/lib/outbound/operations";
 import { serializeOutboundInvoice } from "@/lib/api/serializers/outbound-invoice";
@@ -23,7 +24,25 @@ export async function GET(
     const caller = await callerFromUserId(ctx.user.id);
     const row = await getOutboundInvoiceByIdOp(caller, id);
     if (!row) throw apiErrors.notFound("Outbound invoice");
-    return { status: 200, body: serializeOutboundInvoice(row) };
+    // What a receipt for this invoice may still cover, so a client can offer
+    // "Issue receipt" and prefill the amount. Null when no receipt can be
+    // issued against it (not a tax invoice, not issued, or fully paid).
+    let receiptOutstanding: string | null = null;
+    if (
+      row.documentType === "TAX_INVOICE" &&
+      (row.status === "issued" || row.status === "sent")
+    ) {
+      try {
+        const parent = await getReceiptParentForCreate(caller, row.id);
+        receiptOutstanding = parent.outstandingAmount.toFixed(2);
+      } catch {
+        receiptOutstanding = null;
+      }
+    }
+    return {
+      status: 200,
+      body: { ...serializeOutboundInvoice(row), receipt_outstanding: receiptOutstanding },
+    };
   });
 }
 

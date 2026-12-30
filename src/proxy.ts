@@ -25,8 +25,10 @@ const LOCALIZED_PUBLIC_PREFIXES = [
   "/contact",
   "/accessibility",
   "/license",
+  "/faq",
   "/privacy",
   "/terms",
+  "/delete-account",
 ];
 
 function isLocalizedPublicPath(pathname: string): boolean {

@@ -115,10 +115,13 @@ Insights are **heuristics**, not budgets — they compare a rolling window to th
 | `list_customers` / `get_customer` | `customers:read` | Optional `q`, `limit` |
 | `create_customer` / `update_customer` | `customers:write` | |
 | `bulk_create_customers` | `customers:write` | Up to 500 customers in one call (same rules as `POST /v1/customers/bulk`): `customers[]` in the `create_customer` shape, `on_duplicate` `skip` (default) or `update`. Returns per-item `created` / `updated` / `skipped` / `failed` in input order. Unlike REST, the MCP input schema is checked for the whole call up front, so one malformed item rejects the call. Use it instead of looping `create_customer`. |
+| `list_products` / `get_product` | `products:read` | Saved items. Optional `q` (name, SKU, barcode), `include_archived`, `limit`. Each has `unit_price` as saved, `price_includes_vat`, and `line_unit_price`: the before-VAT price for a document line. |
+| `create_product` / `update_product` | `products:write` | `update_product` with `active: false` archives; products are never deleted. |
+| `bulk_create_products` | `products:write` | Up to 500 in one call, `on_duplicate` `skip` (default) or `update`; matched by SKU, then barcode, then exact name. |
 | `list_vendors` | `vendors:read` | Optional `q`, `is_income_source` |
 | `list_invoice_templates` | `templates:read` | |
 | `list_outbound_invoices` / `get_outbound_invoice` | `outbound:read` | |
-| `create_outbound_invoice_draft` | `outbound:write` | Same body shape as REST, except line items use `unit_price` (stored and served on REST as `unitPrice`). A cached client may still send `items[].unitPrice`; the server maps it to `unit_price` and, when both are present, keeps `unit_price`. The alias is not in `tools/list`. |
+| `create_outbound_invoice_draft` | `outbound:write` | Same body shape as REST, except line items use `unit_price` (stored and served on REST as `unitPrice`). A cached client may still send `items[].unitPrice`; the server maps it to `unit_price` and, when both are present, keeps `unit_price`. The alias is not in `tools/list`. A line may carry `product_id` (from `list_products`) or `sku` to say which saved item it is; `description` and `unit_price` are still required (use the product's `line_unit_price`), and an unknown reference is refused. |
 | `update_outbound_invoice_draft` | `outbound:write` | Partial update. Drafts only. `items` replaces the whole line list and uses `unit_price`, same as credit-note lines. `items[].unitPrice` is accepted the same way as on create. |
 | `delete_outbound_invoice_draft` | `outbound:write` | Soft-delete a draft only. Issued docs are rejected (credit note instead). |
 | `issue_outbound_invoice` | `outbound:issue` | Signs + allocates number. Optional `confirm_zero_vat`: a 0% tax invoice that is not a reverse charge, from a business that normally charges VAT, is refused (422) until the caller sets this after the user confirms. |

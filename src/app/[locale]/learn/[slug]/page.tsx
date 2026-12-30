@@ -1,70 +1,63 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
-import { format, localeConfig } from "@/lib/i18n";
+import { localeConfig } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
-import { getTutorialBySlug, tutorials, getTutorialProduct } from "../tutorials";
+import {
+  allScreenGuideSlugs,
+  getScreenGuide,
+  LEGACY_TUTORIAL_SLUGS,
+} from "@/lib/screen-guides";
+import { ScreenGuideBody } from "@/components/shared/screen-guides";
 import { buildMetadata, getSiteUrl, localePath } from "@/lib/seo/metadata";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-// 1h ISR — tutorials change rarely; this lets edits ship without forcing a
+// 1h ISR — guides change rarely; this lets edits ship without forcing a
 // full deploy/rebuild while still serving from cache.
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  return tutorials.map(({ slug }) => ({ slug }));
+  return allScreenGuideSlugs().map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const tutorial = getTutorialBySlug(slug);
-  if (!tutorial) return { title: "Tutorial" };
-  const dict = await getDictionary();
-  const item = dict.tutorials.items[tutorial.key];
+  const en = getScreenGuide(slug, "en");
+  const he = getScreenGuide(slug, "he");
+  if (!en || !he) return { title: "Tutorial" };
 
   return buildMetadata({
     path: `/learn/${slug}`,
     copy: {
-      en: {
-        title: `${item.title} — InvoLoops`,
-        description: item.summary,
-      },
-      he: {
-        title: `${item.title} — InvoLoops`,
-        description: item.summary,
-      },
+      en: { title: `${en.title} — InvoLoops`, description: en.lede },
+      he: { title: `${he.title} — InvoLoops`, description: he.lede },
     },
   });
 }
 
 export default async function LearnTutorialPage({ params }: Props) {
   const { slug } = await params;
-  const tutorial = getTutorialBySlug(slug);
-  if (!tutorial) {
-    notFound();
-  }
-
   const [dict, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const legacy = LEGACY_TUTORIAL_SLUGS[slug];
+  if (legacy) permanentRedirect(localePath(`/learn/${legacy}`, locale));
+
+  const guide = getScreenGuide(slug, locale);
+  if (!guide) notFound();
+
   const t = dict.tutorials;
-  const item = t.items[tutorial.key];
-  const sections = Object.values(item.sections);
-  const product = getTutorialProduct(slug);
   const siteUrl = getSiteUrl();
   const cfg = localeConfig[locale];
 
-  // Article JSON-LD — surfaces in Google Discover and rich-result tutorials
-  // section. `articleBody` concatenates section bodies so search engines see
-  // the full text without parsing the rendered HTML.
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
-    headline: item.title,
-    description: item.summary,
+    headline: guide.title,
+    description: guide.lede,
     inLanguage: locale,
     author: { "@type": "Organization", name: "InvoLoops" },
     publisher: {
@@ -77,7 +70,7 @@ export default async function LearnTutorialPage({ params }: Props) {
       },
     },
     mainEntityOfPage: `${siteUrl}/${locale}/learn/${slug}`,
-    articleBody: sections.map((s) => s.body).join("\n\n"),
+    articleBody: guide.markdown,
   };
 
   const breadcrumbJsonLd = {
@@ -94,7 +87,7 @@ export default async function LearnTutorialPage({ params }: Props) {
       {
         "@type": "ListItem",
         position: 3,
-        name: item.title,
+        name: guide.title,
         item: `${siteUrl}/${locale}/learn/${slug}`,
       },
     ],
@@ -105,16 +98,6 @@ export default async function LearnTutorialPage({ params }: Props) {
       .replace(/</g, "\\u003c")
       .replace(/>/g, "\\u003e")
       .replace(/&/g, "\\u0026");
-
-  const productHref = `${localePath("/", locale)}#${product}`;
-  const productCta =
-    product === "studio"
-      ? locale === "he"
-        ? "גלו את InvoLoops Studio"
-        : "Explore InvoLoops Studio"
-      : locale === "he"
-        ? "גלו את InvoLoops Insights"
-        : "Explore InvoLoops Insights";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
@@ -181,54 +164,24 @@ export default async function LearnTutorialPage({ params }: Props) {
         </nav>
 
         <article>
-          <header className="mb-8 border-b border-border pb-6">
-            <span
-              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider ${
-                product === "studio"
-                  ? "bg-teal-500/10 text-teal-700"
-                  : "bg-violet-500/10 text-violet-700"
-              }`}
-            >
-              {product === "studio" ? "Studio" : "Insights"}
-            </span>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {item.title}
+          <header className="mb-6 border-b border-border pb-6">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              {guide.title}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {format(t.minutes, { count: item.minutes })}
-            </p>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              {item.summary}
-            </p>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">{guide.lede}</p>
           </header>
 
-          <div className="space-y-8">
-            {sections.map((section) => (
-              <section key={section.heading}>
-                <h2 className="text-xl font-semibold tracking-tight text-foreground">
-                  {section.heading}
-                </h2>
-                <p className="mt-2 leading-relaxed text-muted-foreground">
-                  {section.body}
-                </p>
-              </section>
-            ))}
-          </div>
+          <ScreenGuideBody markdown={guide.markdown} />
 
-          {/* Cross-link back to the relevant product page — closes the SEO
-              loop so /learn/[slug] passes link equity to the product it
-              actually belongs to. */}
           <div className="mt-12 rounded-2xl border border-border bg-card p-5 sm:p-6">
             <p className="text-sm text-muted-foreground">
-              {locale === "he"
-                ? "מוכנים לראות את זה בפעולה?"
-                : "Ready to see it in action?"}
+              {locale === "he" ? "לא מצאתם תשובה?" : "Didn't find the answer?"}
             </p>
             <Link
-              href={productHref}
+              href={localePath("/faq", locale)}
               className="mt-2 inline-flex items-center gap-1.5 text-base font-semibold text-primary hover:gap-2"
             >
-              {productCta}
+              {locale === "he" ? "שאלות ותשובות" : "Questions and answers"}
               <span aria-hidden="true" className="rtl:rotate-180">
                 →
               </span>

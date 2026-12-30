@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -27,7 +27,6 @@ import {
   RowGroup,
   SecondaryButton,
   SectionLabel,
-  SegmentedControl,
   TextButton,
 } from "@/components/ui";
 import { fill, strings } from "@/constants/copy";
@@ -35,6 +34,13 @@ import { useSession } from "@/hooks/use-session";
 import { ApiProblem, apiJson, idempotencyKey } from "@/utils/api";
 import { formatMoneyPrecise } from "@/utils/format";
 import { cashCeilingExceeded } from "@/documents/cash-ceiling";
+import {
+  allowedDocTypes,
+  docTypeLabel,
+  isPhoneDocType,
+  newDocLabel,
+  type PhoneDocType,
+} from "@/documents/doc-kinds";
 import { color, font, radius, space, text } from "@/theme";
 
 const MAX_LINES = 50;
@@ -53,6 +59,7 @@ interface Customer {
 
 interface BusinessEntity {
   default_vat_inclusive: boolean;
+  entity_type?: string;
 }
 
 interface Template {
@@ -79,10 +86,11 @@ interface RcStatus {
 }
 
 /**
- * The phone issues the three everyday documents. Proforma and delivery
- * notes stay on the web, where the fuller form lives.
+ * The phone issues the everyday documents, including the payment request
+ * (proforma) an Osek Patur sends. Delivery notes and credit notes stay on
+ * the web, where the fuller form lives.
  */
-type DocType = "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "RECEIPT";
+type DocType = PhoneDocType;
 type PayMethod = "cash" | "check" | "card" | "bank_transfer" | "other";
 type DueTerms = "none" | "15" | "30" | "60";
 
@@ -125,14 +133,25 @@ function initials(name: string): string {
 export default function NewInvoiceScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
 
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [documentType, setDocumentType] = useState<DocType>("TAX_INVOICE");
-  const [customerId, setCustomerId] = useState<string | null>(null);
+  // Home and the "What happened?" sheet open this form already knowing the
+  // document and, for "Bill again", the customer.
+  const params = useLocalSearchParams<{ type?: string; customer?: string; forInvoice?: string }>();
+  // "Issue receipt for this invoice" on a tax invoice: the receipt is linked
+  // to it (the server checks the amount against what is still open and marks
+  // the invoice paid once the receipt is issued).
+  const [forInvoice, setForInvoice] = useState<{ id: string; number: string } | null>(null);
+  const [documentType, setDocumentType] = useState<DocType>(
+    isPhoneDocType(params.type) ? params.type : "TAX_INVOICE",
+  );
+  const [entityType, setEntityType] = useState<string | null>(null);
+  const [pickingType, setPickingType] = useState(false);
+  const [customerId, setCustomerId] = useState<string | null>(params.customer ?? null);
   const [newName, setNewName] = useState("");
   const [newTaxId, setNewTaxId] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -176,7 +195,7 @@ export default function NewInvoiceScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<{ data: Customer[] }>("/api/v1/customers?limit=50")
+    apiJson<{ data: Customer[] }>("/api/v1/customers?limit=200")
       .then((page) => {
         if (!cancelled) setCustomers(page.data);
       })
@@ -186,9 +205,44 @@ export default function NewInvoiceScreen() {
     // The entity's default decides whether fresh drafts charge VAT (Osek Patur does not).
     apiJson<BusinessEntity>("/api/v1/business-entity")
       .then((entity) => {
-        if (!cancelled) setChargeVat(entity.default_vat_inclusive);
+        if (cancelled) return;
+        setChargeVat(entity.default_vat_inclusive);
+        const type = entity.entity_type ?? null;
+        setEntityType(type);
+        // An Osek Patur may not issue tax invoices: fall back to a receipt.
+        setDocumentType((current) => (allowedDocTypes(type).includes(current) ? current : "RECEIPT"));
       })
       .catch(() => undefined);
+    if (params.forInvoice) {
+      apiJson<{
+        id: string;
+        formatted_number: string | null;
+        customer_id: string | null;
+        currency: string | null;
+        language: string | null;
+        receipt_outstanding?: string | null;
+      }>(`/api/v1/outbound-invoices/${params.forInvoice}`)
+        .then((parent) => {
+          if (cancelled) return;
+          const outstanding = Number(parent.receipt_outstanding ?? 0);
+          if (!(outstanding > 0)) return;
+          const number = parent.formatted_number ?? "";
+          setForInvoice({ id: parent.id, number });
+          setDocumentType("RECEIPT");
+          if (parent.customer_id) setCustomerId(parent.customer_id);
+          if (parent.currency) setCurrency(parent.currency);
+          if (parent.language === "he" || parent.language === "en") setLanguage(parent.language);
+          setLines([
+            {
+              key: 1,
+              description: t.receiptForInvoiceLine.replace("{number}", number),
+              quantity: "1",
+              unitPrice: outstanding.toFixed(2),
+            },
+          ]);
+        })
+        .catch(() => undefined);
+    }
     apiJson<{ data: Template[] }>("/api/v1/invoice-templates?limit=20")
       .then((page) => {
         if (cancelled) return;
@@ -315,6 +369,9 @@ export default function NewInvoiceScreen() {
         vat_amount: totals.vat.toFixed(2),
         total: totals.total.toFixed(2),
         notes: notes.trim() || null,
+        ...(forInvoice && documentType === "RECEIPT"
+          ? { references_document_id: forInvoice.id }
+          : {}),
         ...(paymentsRequired
           ? {
               payments: [
@@ -629,7 +686,7 @@ export default function NewInvoiceScreen() {
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <StatusBar style="dark" />
       <TopBar
-        title={t.newInvoice}
+        title={newDocLabel(documentType, t)}
         onClose={() => router.back()}
         closeLabel={t.close}
         action={<TextButton label={t.saveDraft} onPress={() => void saveDraft()} disabled={pending} />}
@@ -644,18 +701,25 @@ export default function NewInvoiceScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <SegmentedControl
-          accessibilityLabel={t.documentType}
-          height={38}
-          fontSize={13}
-          value={documentType}
-          onChange={setDocumentType}
-          segments={[
-            { value: "TAX_INVOICE", label: t.docTaxInvoice },
-            { value: "RECEIPT", label: t.docReceipt },
-            { value: "TAX_INVOICE_RECEIPT", label: t.docTaxInvoiceReceipt },
-          ]}
-        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t.documentType}: ${docTypeLabel(documentType, t)}`}
+          onPress={() => setPickingType(true)}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: 44,
+            paddingHorizontal: 4,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Text style={text.captionSmall}>
+            {t.documentKind}:{" "}
+            <Text style={{ fontFamily: font.bodySemi, color: color.ink }}>{docTypeLabel(documentType, t)}</Text>
+          </Text>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: color.deep }}>{t.change}</Text>
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"
@@ -688,7 +752,7 @@ export default function NewInvoiceScreen() {
                   {customerName || t.chooseCustomer}
                 </Text>
               </View>
-              <Icon name="chevronRight" size={18} color={color.muted} strokeWidth={2} />
+              <Icon name={locale === "he" ? "chevronLeft" : "chevronRight"} size={18} color={color.muted} strokeWidth={2} />
             </View>
           </Card>
         </Pressable>
@@ -773,6 +837,78 @@ export default function NewInvoiceScreen() {
             </Pressable>
           </View>
         </Card>
+
+        {paymentsRequired ? (
+          <Card radius={radius.cardTight} padding={space.card} style={{ gap: space.gap }}>
+            <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>{t.paidHow}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {(
+                [
+                  ["bank_transfer", t.payBankTransfer],
+                  ["card", t.payCard],
+                  ["cash", t.payCash],
+                  ["check", t.payCheck],
+                  ["other", t.payOther],
+                ] as [PayMethod, string][]
+              ).map(([method, label]) => (
+                <Pressable
+                  key={method}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: payMethod === method }}
+                  accessibilityLabel={label}
+                  onPress={() => setPayMethod(method)}
+                  style={({ pressed }) => ({
+                    height: 32,
+                    paddingHorizontal: 12,
+                    borderRadius: radius.pill,
+                    backgroundColor: payMethod === method ? color.deep : color.bg,
+                    borderWidth: 1,
+                    borderColor: payMethod === method ? color.deep : color.border,
+                    justifyContent: "center",
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <Text
+                    style={{
+                      fontFamily: font.bodySemi,
+                      fontSize: 12,
+                      color: payMethod === method ? color.surface : color.ink,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextField
+              label={t.paymentReference}
+              value={payReference}
+              onChangeText={setPayReference}
+            />
+            <Text style={[text.caption, { lineHeight: 18 }]}>{t.paymentAutoHint}</Text>
+            {cashOverCeiling ? (
+              <View
+                style={{
+                  backgroundColor: color.warnBg,
+                  borderRadius: radius.tileTight,
+                  borderCurve: "continuous",
+                  padding: 12,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: font.bodySemi,
+                    fontSize: 14,
+                    color: color.warnChip,
+                    lineHeight: 20,
+                  }}
+                >
+                  {t.cashCeilingWarning}
+                </Text>
+              </View>
+            ) : null}
+          </Card>
+        ) : null}
 
         <Card tone="accentSoft" radius={radius.cardTight} padding={space.card}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -879,83 +1015,14 @@ export default function NewInvoiceScreen() {
               </Text>
             </Pressable>
 
-            {paymentsRequired ? (
-              <View style={{ gap: space.gap }}>
-                <View style={{ height: 1, backgroundColor: color.divider }} />
-                <Text style={text.captionSmall}>{t.paymentMethod}</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                  {(
-                    [
-                      ["bank_transfer", t.payBankTransfer],
-                      ["card", t.payCard],
-                      ["cash", t.payCash],
-                      ["check", t.payCheck],
-                      ["other", t.payOther],
-                    ] as [PayMethod, string][]
-                  ).map(([method, label]) => (
-                    <Pressable
-                      key={method}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: payMethod === method }}
-                      accessibilityLabel={label}
-                      onPress={() => setPayMethod(method)}
-                      style={({ pressed }) => ({
-                        height: 32,
-                        paddingHorizontal: 12,
-                        borderRadius: radius.pill,
-                        backgroundColor: payMethod === method ? color.deep : color.bg,
-                        borderWidth: 1,
-                        borderColor: payMethod === method ? color.deep : color.border,
-                        justifyContent: "center",
-                        opacity: pressed ? 0.7 : 1,
-                      })}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: font.bodySemi,
-                          fontSize: 12,
-                          color: payMethod === method ? color.surface : color.ink,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <TextField
-                  label={t.paymentReference}
-                  value={payReference}
-                  onChangeText={setPayReference}
-                />
-                <Text style={[text.caption, { lineHeight: 18 }]}>{t.paymentAutoHint}</Text>
-                {cashOverCeiling ? (
-                  <View
-                    style={{
-                      backgroundColor: color.warnBg,
-                      borderRadius: radius.tileTight,
-                      borderCurve: "continuous",
-                      padding: 12,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: font.bodySemi,
-                        fontSize: 14,
-                        color: color.warnChip,
-                        lineHeight: 20,
-                      }}
-                    >
-                      {t.cashCeilingWarning}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-
-            <Text style={[text.captionSmall, { lineHeight: 17 }]}>{t.proformaMoved}</Text>
           </Card>
         ) : null}
 
+        {forInvoice && documentType === "RECEIPT" ? (
+          <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.muted }}>
+            {t.receiptLinkedTo.replace("{number}", forInvoice.number)}
+          </Text>
+        ) : null}
         {notice ? (
           <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: color.success }}>
             {notice}
@@ -1170,6 +1237,18 @@ export default function NewInvoiceScreen() {
         />
       </View>
 
+      <PickerSheet<DocType>
+        open={pickingType}
+        title={t.documentType}
+        value={documentType}
+        choices={allowedDocTypes(entityType).map((type) => ({ value: type, label: docTypeLabel(type, t) }))}
+        onClose={() => setPickingType(false)}
+        onPick={(next) => {
+          setDocumentType(next);
+          setPickingType(false);
+        }}
+      />
+
       <PickerSheet<string>
         open={pickingCustomer}
         title={t.chooseCustomer}
@@ -1271,13 +1350,7 @@ export default function NewInvoiceScreen() {
         open={previewing}
         onClose={() => setPreviewing(false)}
         customerName={customerName}
-        documentLabel={
-          documentType === "RECEIPT"
-            ? t.docReceipt
-            : documentType === "TAX_INVOICE_RECEIPT"
-              ? t.docTaxInvoiceReceipt
-              : t.docTaxInvoice
-        }
+        documentLabel={docTypeLabel(documentType, t)}
         lines={lines.map((line, index) => ({
           description: line.description.trim() || t.itemName,
           detail: `${line.quantity || "1"} × ${money(toNumber(line.unitPrice))}`,
@@ -1371,7 +1444,7 @@ function LineSheet({
   onClose: () => void;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const insets = useSafeAreaInsets();
 
   return (
@@ -1461,7 +1534,7 @@ function DocumentPreview({
   date: string;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const insets = useSafeAreaInsets();
 
   return (

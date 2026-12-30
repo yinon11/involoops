@@ -2,9 +2,10 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
-import { format, localeConfig } from "@/lib/i18n";
+import { localeConfig } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
-import { tutorials, getTutorialProduct } from "./tutorials";
+import { listScreenGuides } from "@/lib/screen-guides";
+import { ScreenGuideCards } from "@/components/shared/screen-guides";
 import { buildMetadata, getSiteUrl, localePath } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,14 +13,14 @@ export async function generateMetadata(): Promise<Metadata> {
     path: "/learn",
     copy: {
       en: {
-        title: "Learn — Tutorials & guides",
+        title: "Learn — every screen of InvoLoops, explained",
         description:
-          "Practical guides for InvoLoops Insights and Studio. Learn how to upload invoices, manage vendors, issue invoices to your customers, and more — in a few minutes per topic.",
+          "Screen-by-screen guides to InvoLoops: issuing tax invoices and receipts, credit invoices, customers and items, uploading expenses, the Tax Authority connection, exports and settings.",
       },
       he: {
-        title: "מרכז הלמידה — מדריכים",
+        title: "מרכז הלמידה — כל מסך ב־InvoLoops, מוסבר",
         description:
-          "מדריכים מעשיים ל־InvoLoops Insights ו־Studio. למדו איך להעלות חשבוניות, לנהל ספקים, להפיק חשבוניות ללקוחות שלכם ועוד — כמה דקות לכל נושא.",
+          "מדריך מסך אחר מסך ל־InvoLoops: הפקת חשבוניות מס וקבלות, חשבוניות זיכוי, לקוחות ופריטים, העלאת הוצאות, החיבור לרשות המסים, ייצואים והגדרות.",
       },
     },
   });
@@ -30,6 +31,7 @@ export const revalidate = 3600;
 export default async function LearnIndexPage() {
   const [dict, locale] = await Promise.all([getDictionary(), getLocale()]);
   const t = dict.tutorials;
+  const sections = listScreenGuides(locale);
   const siteUrl = getSiteUrl();
   const cfg = localeConfig[locale];
 
@@ -107,86 +109,28 @@ export default async function LearnIndexPage() {
             {t.title}
           </h1>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {t.subtitle}
+            {locale === "he"
+              ? "כל מסך באפליקציה, מוסבר: מה עושה כל כפתור וכל שדה, מה המגבלות, והשאלות הנפוצות."
+              : "Every screen of the app, explained: what each button and field does, the limits, and the common questions."}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {locale === "he" ? (
-              <>
-                המדריך המלא (באנגלית) נמצא ב־{" "}
-                <Link href="/developers/guide" className="font-medium text-primary underline">
-                  מדריך המשתמש
-                </Link>
-                . תיעוד ה־API נמצא ב־{" "}
-                <Link href="/developers" className="font-medium text-primary underline">
-                  מסמכי המפתחים
-                </Link>
-                .
-              </>
-            ) : (
-              <>
-                The full product guide is the{" "}
-                <Link href="/developers/guide" className="font-medium text-primary underline">
-                  user guide
-                </Link>
-                . The API is documented on{" "}
-                <Link href="/developers" className="font-medium text-primary underline">
-                  the developer docs
-                </Link>
-                , not copied here.
-              </>
-            )}
+            {locale === "he" ? "מחפשים תשובה מהירה? " : "Looking for a quick answer? "}
+            <Link href={localePath("/faq", locale)} className="font-medium text-primary underline">
+              {locale === "he" ? "שאלות ותשובות" : "Questions and answers"}
+            </Link>
+            {locale === "he" ? ". תיעוד ה־API נמצא ב־" : ". The API is documented on "}
+            <Link href="/developers" className="font-medium text-primary underline">
+              {locale === "he" ? "מסמכי המפתחים" : "the developer docs"}
+            </Link>
+            .
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {tutorials.map(({ slug, key }) => {
-            const item = t.items[key];
-            const product = getTutorialProduct(slug);
-            const productLabel =
-              product === "studio"
-                ? locale === "he"
-                  ? "Studio"
-                  : "Studio"
-                : locale === "he"
-                  ? "Insights"
-                  : "Insights";
-            return (
-              <Link
-                key={slug}
-                href={localePath(`/learn/${slug}`, locale)}
-                data-highlight={`learn-${slug}`}
-                className="group rounded-xl border border-border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-6"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider ${
-                      product === "studio"
-                        ? "bg-teal-500/10 text-teal-700"
-                        : "bg-violet-500/10 text-violet-700"
-                    }`}
-                  >
-                    {productLabel}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {format(t.minutes, { count: item.minutes })}
-                  </span>
-                </div>
-                <h2 className="mt-3 text-lg font-semibold text-foreground group-hover:text-primary">
-                  {item.title}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {item.summary}
-                </p>
-                <p className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary transition group-hover:gap-2">
-                  {t.readMore}
-                  <span aria-hidden="true" className="rtl:rotate-180">
-                    →
-                  </span>
-                </p>
-              </Link>
-            );
-          })}
-        </div>
+        <ScreenGuideCards
+          sections={sections}
+          locale={locale}
+          hrefFor={(slug) => localePath(`/learn/${slug}`, locale)}
+        />
       </main>
     </div>
   );

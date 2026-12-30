@@ -17,6 +17,7 @@ const FOOTER_COPY = {
     contact: "Contact",
     developers: "Developers",
     userGuide: "User guide",
+    faq: "Questions and answers",
     learn: "Learn",
     legal: "Legal",
     privacy: "Privacy Policy",
@@ -34,6 +35,7 @@ const FOOTER_COPY = {
     contact: "צור קשר",
     developers: "Developers",
     userGuide: "מדריך למשתמש",
+    faq: "שאלות ותשובות",
     learn: "מרכז הלמידה",
     legal: "מידע משפטי",
     privacy: "מדיניות פרטיות",
@@ -95,6 +97,11 @@ export async function Footer() {
             <li>
               <Link href={localePath("/contact", locale)} className="hover:text-gray-900 hover:underline">
                 {t.contact}
+              </Link>
+            </li>
+            <li>
+              <Link href={localePath("/faq", locale)} className="hover:text-gray-900 hover:underline">
+                {t.faq}
               </Link>
             </li>
             <li>

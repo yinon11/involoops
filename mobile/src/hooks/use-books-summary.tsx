@@ -40,7 +40,7 @@ export interface BooksSummary {
  */
 export function useBooksSummary() {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [summary, setSummary] = useState<BooksSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

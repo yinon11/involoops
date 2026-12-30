@@ -877,7 +877,7 @@ export async function reExtractInvoice(
   if (!reserved) {
     return {
       success: false,
-      error: `Monthly invoice limit reached (${usage.current}/${usage.limit} on ${usage.planName}). Upgrade your plan to re-extract this invoice.`,
+      error: `Monthly invoice limit reached (${usage.current}/${usage.limit} on ${usage.planName}). Add your own Claude API key in Settings → Billing to re-extract this invoice.`,
     };
   }
 

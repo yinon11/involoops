@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Icon } from "@/components/icons";
 import { PickerSheet } from "@/components/picker-sheet";
@@ -17,9 +18,11 @@ import { color, font, radius, space, text } from "@/theme";
 
 const CHART_HEIGHT = 120;
 
+/** Reached from Home's income card and from Account; no longer a tab. */
 export default function InsightsScreen() {
+  const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const { dash, error, refreshing, refresh } = useDashboard();
   const [month, setMonth] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export default function InsightsScreen() {
   const vendorMax = Math.max(...vendors.map((row) => row.total), 1);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void refresh()} gap={space.gap}>
+    <Screen withTabBar={false} refreshing={refreshing} onRefresh={() => void refresh()} gap={space.gap}>
       <StatusBar style="dark" />
 
       <View
@@ -67,6 +70,21 @@ export default function InsightsScreen() {
           height: 44,
         }}
       >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.close}
+          onPress={() => router.back()}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            marginStart: -12,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Icon name={locale === "he" ? "chevronRight" : "chevronLeft"} size={22} color={color.ink} strokeWidth={2} />
+        </Pressable>
         <Text style={[text.screenTitle, { flex: 1 }]}>{t.insightsTitle}</Text>
         <Pressable
           accessibilityRole="button"

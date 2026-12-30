@@ -73,6 +73,14 @@ GET    /api/v1/customers/{id}
 PATCH  /api/v1/customers/{id}
 DELETE /api/v1/customers/{id}
 
+# Products (saved items)
+GET    /api/v1/products
+POST   /api/v1/products
+POST   /api/v1/products/bulk
+GET    /api/v1/products/{id}
+PATCH  /api/v1/products/{id}
+DELETE /api/v1/products/{id}               # archives
+
 # Templates
 GET    /api/v1/invoice-templates
 POST   /api/v1/invoice-templates

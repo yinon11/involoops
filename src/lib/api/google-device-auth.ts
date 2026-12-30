@@ -6,6 +6,7 @@ import { assignFreePlan } from "@/lib/assign-free-plan";
 import { sendNewUserSignupNotification } from "@/lib/email/transactional";
 import { getPublicAppOrigin } from "@/lib/public-app-origin";
 import { ApiError } from "./errors";
+import { signupsClosed } from "@/lib/auth/signups";
 import { issueDeviceSession, type IssuedDeviceTokens } from "./device-session";
 
 /**
@@ -204,6 +205,13 @@ export async function loginWithGoogleCode(input: {
           .where(sql`lower(${users.email}) = ${identity.email}`)
           .limit(1);
         if (byEmail) throw notLinked();
+        if (signupsClosed()) {
+          throw new ApiError({
+            code: "validation_failed",
+            status: 422,
+            title: "New accounts can't be created here.",
+          });
+        }
         if (isDisposableEmail(identity.email)) {
           throw new ApiError({
             code: "validation_failed",
@@ -313,7 +321,7 @@ export async function loginWithGoogleCode(input: {
       id: user.id,
       email: user.email,
       name: user.name,
-      locale: user.preferredLocale === "he" ? "he" : "en",
+      locale: user.preferredLocale === "en" ? "en" : "he",
     },
   };
 }

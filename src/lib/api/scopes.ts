@@ -13,6 +13,8 @@ export const SCOPES = [
   "outbound:issue",
   "customers:read",
   "customers:write",
+  "products:read",
+  "products:write",
   "templates:read",
   "templates:write",
   "invoices:read",

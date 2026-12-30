@@ -1,6 +1,8 @@
 import { requireGeneratorAccess } from "@/lib/features/require-generator-access";
 import { getDefaultTemplate } from "@/features/generator/actions/template-actions";
 import { getCustomers } from "@/features/generator/actions/customer-actions";
+import { getProductsForPicker } from "@/features/generator/actions/product-actions";
+import { hasCap } from "@/lib/team/enforce";
 import { previewNextDocumentNumber } from "@/features/generator/actions/document-number-actions";
 import {
   getConversionSourcePrefill,
@@ -129,9 +131,11 @@ export default async function NewOutboundInvoicePage({
   // would appear next to a TI-prefixed preview which is confusing.
   const fallbackPreview = (t: CreateDocType) =>
     formatDocumentNumber(t, new Date().getFullYear(), 1);
-  const [template, customers, previews, ratesToIls] = await Promise.all([
+  const [template, customers, products, canManageProducts, previews, ratesToIls] = await Promise.all([
     getDefaultTemplate(),
     getCustomers(),
+    getProductsForPicker(),
+    hasCap("manage_outbound"),
     Promise.all(
       SUPPORTED_CREATE_TYPES.map(async (t) =>
         businessEntity
@@ -203,6 +207,8 @@ export default async function NewOutboundInvoicePage({
         address: c.address ?? null,
         taxId: c.taxId ?? null,
       }))}
+      products={products}
+      canManageProducts={canManageProducts}
       previewByDocType={previewByDocType}
       ratesToIls={ratesToIls}
       businessEntity={{

@@ -32,7 +32,7 @@ export interface Dashboard {
 /** Fetches `/api/v1/dashboard` on focus; `refresh` backs pull-to-refresh. */
 export function useDashboard() {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);

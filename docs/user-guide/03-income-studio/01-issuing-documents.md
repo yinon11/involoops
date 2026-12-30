@@ -1,6 +1,6 @@
 # Issuing documents
 
-*Drafts are editable. Issued documents are not. A mistake after issue is fixed with a credit document.*
+*A draft can be discarded and made again. Issued documents are locked: a mistake after issue is fixed with a credit document.*
 
 <!-- screenshot: the new-invoice form with document type and customer -->
 

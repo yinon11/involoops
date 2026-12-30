@@ -53,6 +53,17 @@ export interface OutboundLineItem {
   quantity: number;
   unitPrice: number;
   total: number;
+  /**
+   * The saved product this line was filled from, if any. A reference for
+   * reports and the Tax Authority export only: description and price are
+   * the line's own copy and may differ from the product. Set only through
+   * `resolveLineProducts` (`src/lib/products/service.ts`), which checks the
+   * product belongs to the account and stamps `sku` and `unit` from it.
+   * None of the three is printed on the document or part of its signature.
+   */
+  productId?: string;
+  sku?: string;
+  unit?: string;
 }
 
 /**

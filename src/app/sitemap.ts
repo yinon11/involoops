@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { tutorials } from "./[locale]/learn/tutorials";
+import { allScreenGuideSlugs } from "@/lib/screen-guides";
 import { locales, defaultLocale } from "@/lib/i18n/config";
 import { listGuideArticles } from "@/lib/user-guide";
 
@@ -71,6 +71,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
     // Auth pages stay out of the sitemap — they're noindexed too. Marketing
     // intent is owned by the home page (Studio and Insights both live there).
+    ...localizedEntries(siteUrl, "/faq", {
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.6,
+    }),
     ...localizedEntries(siteUrl, "/contact", {
       lastModified: now,
       changeFrequency: "yearly",
@@ -96,6 +101,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly",
       priority: 0.3,
     }),
+    ...localizedEntries(siteUrl, "/delete-account", {
+      lastModified: now,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    }),
     // Keyword landing page (free invoicing / exempt dealer) with the
     // SUMIT + morning comparison. High priority: it's the main organic entry
     // point after the home page.
@@ -112,8 +122,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.7,
     }),
-    ...tutorials.flatMap((tut) =>
-      localizedEntries(siteUrl, `/learn/${tut.slug}`, {
+    ...allScreenGuideSlugs().flatMap((slug) =>
+      localizedEntries(siteUrl, `/learn/${slug}`, {
         lastModified: now,
         changeFrequency: "monthly",
         priority: 0.6,

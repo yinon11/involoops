@@ -25,6 +25,8 @@ export interface IssuerIdentity {
   taxId: string | null;
   /** Pre-formatted newline-joined address string, may be empty. */
   address: string;
+  /** Business type (e.g. OSEK_PATUR); picks the label printed before `taxId`. */
+  entityType?: string | null;
 }
 
 export class MissingIssuerIdentityError extends Error {
@@ -40,6 +42,7 @@ interface EntityLikeForIssuer {
   legalName: string | null;
   osekMurshe: string | null;
   address: BusinessEntityAddress | null;
+  entityType?: string | null;
 }
 
 function formatAddress(
@@ -78,6 +81,7 @@ export function buildIssuerIdentityFromEntity(
     name,
     taxId,
     address: formatAddress(entity.address),
+    entityType: entity.entityType ?? null,
   };
 }
 
@@ -97,5 +101,6 @@ export function buildIssuerIdentityFromCanonical(
     name,
     taxId: canonical.businessEntity.osekMurshe ?? null,
     address: formatAddress(canonical.businessEntity.address ?? null),
+    entityType: canonical.businessEntity.entityType ?? null,
   };
 }

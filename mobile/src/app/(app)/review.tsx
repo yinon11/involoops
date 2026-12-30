@@ -48,7 +48,7 @@ type EditField = "vendor" | "number" | "date" | "amount" | "vat" | null;
 export default function ReviewScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string }>();

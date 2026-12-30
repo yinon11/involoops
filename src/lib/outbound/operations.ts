@@ -141,6 +141,7 @@ import { mirrorIssuedIncomeForUser } from "@/lib/outbound/income-mirror";
 import { buildIssuerIdentityFromCanonical } from "@/lib/documents/issuer-identity";
 import type { CanonicalDocument } from "@/lib/signing/canonical-document";
 import { originColumns, type CreationOrigin } from "@/lib/usage/client-info";
+import { resolveLineProducts } from "@/lib/products/service";
 
 export interface CallerContext {
   userId: string;
@@ -252,6 +253,7 @@ export async function listOutboundInvoicesOp(caller: CallerContext) {
       allocationNumber: outboundInvoices.allocationNumber,
       pdfKind: outboundInvoices.pdfKind,
       queuedDeliveryRecipient: outboundInvoices.queuedDeliveryRecipient,
+      customerId: outboundInvoices.customerId,
       customerName: customers.name,
       notes: outboundInvoices.notes,
       createdAt: outboundInvoices.createdAt,
@@ -437,6 +439,10 @@ export async function createOutboundInvoiceOp(
   });
   if (totalSign) throw new Error(totalSign);
 
+  // Product references on lines: checked against this account's catalogue,
+  // `sku` / `unit` stamped from it. Text and prices stay as sent.
+  const items = await resolveLineProducts(caller.userId, data.items);
+
   const payments = (data.payments ?? []) as PaymentEntry[];
   const paymentErr = validatePayments(
     payments,
@@ -504,7 +510,7 @@ export async function createOutboundInvoiceOp(
         invoiceNumber: null,
         invoiceDate: data.invoiceDate,
         dueDate: data.dueDate || null,
-        items: data.items,
+        items,
         subtotal: data.subtotal,
         vatRate: data.vatRate ?? "18",
         vatAmount: data.vatAmount ?? "0",
@@ -624,6 +630,10 @@ export async function updateOutboundInvoiceDraftOp(
       items: patch.items ?? before.items,
     });
     if (totalSign) throw new Error(totalSign);
+
+    if (patch.items) {
+      patch = { ...patch, items: await resolveLineProducts(caller.userId, patch.items, tx) };
+    }
 
     const [updated] = await tx
       .update(outboundInvoices)
@@ -3413,6 +3423,7 @@ async function buildPdfInputs(
     legalName: entity.legalName,
     osekMurshe: entity.osekMurshe,
     address: entity.address,
+    entityType: entity.entityType,
   });
 
   // PDF rendering runs through Puppeteer with no session cookie, so

@@ -66,6 +66,7 @@ Deny-by-default. A request that touches a route lacking the right scope returns 
 | `outbound:write` | Create/update drafts, delete drafts |
 | `outbound:issue` | Issue, void, mark-paid, credit-note, send |
 | `customers:read` / `customers:write` | Customers CRUD |
+| `products:read` / `products:write` | Saved items (products and services) |
 | `templates:read` / `templates:write` | Templates CRUD |
 | `invoices:read` / `invoices:write` | Inbound expenses |
 | `vendors:read` / `vendors:write` | Vendors CRUD + aliases + merge |

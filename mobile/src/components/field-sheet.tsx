@@ -25,7 +25,7 @@ export function FieldSheet({
   onSave: (next: string) => void;
 }) {
   const { session } = useSession();
-  const t = strings(session?.user.locale ?? "en");
+  const t = strings(session?.user.locale ?? "he");
   const [draft, setDraft] = useState(value);
 
   useEffect(() => {

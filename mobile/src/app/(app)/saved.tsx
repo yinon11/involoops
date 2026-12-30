@@ -24,7 +24,7 @@ import { color, font, radius, space, text, useReduceMotion } from "@/theme";
 export default function SavedScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -237,7 +237,7 @@ export default function SavedScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={fill(t.insightSpend, { month }, locale)}
-          onPress={() => router.replace("/(app)/(tabs)/insights")}
+          onPress={() => router.replace("/insights")}
           style={({ pressed }) => ({ width: "100%", marginTop: 12, opacity: pressed ? 0.7 : 1 })}
         >
           <Card tone="outlineDeep" radius={radius.card} padding={space.card}>

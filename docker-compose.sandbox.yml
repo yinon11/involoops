@@ -120,6 +120,9 @@ services:
       OUTBOUND_EMAIL: "off"
       SES_ACCESS_KEY_ID: ""
       SES_SECRET_ACCESS_KEY: ""
+      # No new accounts on the sandbox (form, Google, mobile app). Existing
+      # accounts still sign in; an admin can still add a user. Overrides .env.sandbox.
+      SIGNUPS: "off"
       # Sandbox signs only with its own key. These override .env.sandbox so a
       # copied production SIGNING_PRIVATE_KEY_FILE cannot point this process
       # at the production PEM. SIGNING_KEY_ID stays in .env.sandbox.
@@ -127,10 +130,11 @@ services:
       SIGNING_PRIVATE_KEY_FILE: /etc/involoops/signing-private-key-sandbox.pem
       SIGNING_PRODUCTION_KEY_IDS_FILE: /etc/involoops/production-signing-key-ids
     volumes:
-      # PAdES-B PDF signing keystore (shared with prod compose; same host file).
-      # Host file owned root:ubuntu 640; mounted read-only so the secret never
-      # enters the image. `.env.sandbox` must set INVOLOOPS_PDF_SIGNING_P12_PATH to this path.
-      - /etc/involoops/pdf-signing-keystore-prod.p12:/etc/involoops/pdf-signing-keystore-prod.p12:ro
+      # PAdES-B PDF signing keystore. Sandbox has its own host file (the old
+      # self-signed "InvoLoops Development" cert, Dec 2026); production signs as
+      # "InvoLoops". Mounted at the same in-container path so `.env.sandbox`
+      # (INVOLOOPS_PDF_SIGNING_P12_PATH) is unchanged. Host file root:ubuntu 640, read-only.
+      - /etc/involoops/pdf-signing-keystore-sandbox.p12:/etc/involoops/pdf-signing-keystore-prod.p12:ro
       # Sandbox document-signing key. Distinct file from production. Host file
       # owned root:ubuntu 640. Do not mount signing-private-key.pem here.
       - /etc/involoops/signing-private-key-sandbox.pem:/etc/involoops/signing-private-key-sandbox.pem:ro

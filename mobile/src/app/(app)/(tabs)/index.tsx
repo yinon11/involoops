@@ -1,25 +1,28 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Icon } from "@/components/icons";
-import { CaptureRow } from "@/components/capture-row";
+import { CustomerAvatar } from "@/components/customer-avatar";
+import { Icon, type IconName } from "@/components/icons";
 import { LogoMark } from "@/components/logo";
+import { StatusPill } from "@/components/status-pill";
+import { Card, IconTile, ListRow, RoundButton, RowGroup, Screen, TextButton } from "@/components/ui";
+import { fill, strings, type Locale } from "@/constants/copy";
 import {
-  Card,
-  IconTile,
-  Pill,
-  ProgressRing,
-  RoundButton,
-  RowGroup,
-  Screen,
-  TextButton,
-} from "@/components/ui";
-import { fill, strings } from "@/constants/copy";
+  askPayType,
+  docTypeLabel,
+  invoiceFormHref,
+  newDocLabel,
+  primaryDocType,
+  recentCustomers,
+  type PhoneDocType,
+} from "@/documents/doc-kinds";
 import { useBooks, type Capture } from "@/hooks/use-books";
 import { useBooksSummary } from "@/hooks/use-books-summary";
 import { useBusiness } from "@/hooks/use-business";
+import { useCustomers } from "@/hooks/use-customers";
 import { useDashboard } from "@/hooks/use-dashboard";
+import { useOutbound } from "@/hooks/use-outbound";
 import { useSession } from "@/hooks/use-session";
 import { ApiProblem, apiJson, idempotencyKey } from "@/utils/api";
 import {
@@ -32,19 +35,30 @@ import {
   currentMonthKey,
   firstName,
   formatMoney,
+  formatMoneyPrecise,
   formatMonthName,
 } from "@/utils/format";
 import { color, font, radius, space, text } from "@/theme";
 
+/**
+ * Home is built around issuing, because that is what our businesses do
+ * here: in the 90 days to Dec 2026, 45 of 49 active businesses issued
+ * documents and receipts led by far. Most issue a couple of documents a
+ * quarter, so the screen leads with one obvious button (their own most-used
+ * document), then the customers they bill again, then what needs them.
+ * Expenses stay one tap away: the Scan button and the Documents tab.
+ */
 export default function HomeScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
-  const { books, error, refreshing, refresh, reload } = useBooks();
+  const { books, reload, refresh, refreshing } = useBooks();
   const { summary, refresh: refreshSummary, reload: reloadSummary } = useBooksSummary();
-  const { dash } = useDashboard();
+  const { dash, refresh: refreshDash } = useDashboard();
   const { entity } = useBusiness();
+  const outbound = useOutbound(50);
+  const { customers } = useCustomers();
   const [addingAll, setAddingAll] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
@@ -76,9 +90,10 @@ export default function HomeScreen() {
   }
 
   const month = formatMonthName(dash?.month ?? currentMonthKey(), locale);
-  const currency = dash?.currency ?? summary?.currency ?? books?.currency ?? "ILS";
+  const currency = dash?.currency ?? "ILS";
   const name = firstName(session?.user.name) || firstName(entity?.legal_name);
   const businessName = entity?.legal_name ?? session?.user.name ?? t.appName;
+  const entityType = entity?.entity_type ?? null;
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -87,16 +102,18 @@ export default function HomeScreen() {
     return t.goodEvening;
   }, [t]);
 
-  /**
-   * Invoices the Gmail intake brought in that nobody has looked at yet.
-   * TODO(backend): a real "detected in your inbox" feed would let us show
-   * them before they are imported, which is what the design describes.
-   * `source` is now a real field on the record, so this no longer guesses.
-   */
+  const primary = primaryDocType(entityType, outbound.rows);
+  const secondary: PhoneDocType = askPayType(entityType) === primary ? "RECEIPT" : askPayType(entityType);
+  const again = useMemo(() => recentCustomers(outbound.rows, customers), [outbound.rows, customers]);
+  const drafts = (outbound.rows ?? []).filter((row) => row.status === "draft");
+  const recent = (outbound.rows ?? []).filter((row) => row.status !== "draft").slice(0, 3);
+
+  /** Invoices the Gmail intake brought in that nobody has looked at yet. */
   const fromInbox = useMemo(
     () => (books?.rows ?? []).filter((row) => row.source === "email" && row.needsReview),
     [books],
   );
+  const toReview = Math.max((summary?.needs_review_count ?? 0) - fromInbox.length, 0);
 
   async function addAll() {
     if (addingAll || fromInbox.length === 0) return;
@@ -123,12 +140,22 @@ export default function HomeScreen() {
     }
   }
 
-  const empty = books !== null && books.rows.length === 0;
+  const documents = (side: "income" | "expenses") =>
+    router.navigate({ pathname: "/(app)/(tabs)/invoices", params: { side } } as Href);
+
+  const hasTodo =
+    drafts.length > 0 ||
+    fromInbox.length > 0 ||
+    toReview > 0 ||
+    outbox.length > 0 ||
+    Boolean(dash && dash.duplicate_count > 0);
 
   return (
     <Screen
       refreshing={refreshing}
-      onRefresh={() => void Promise.all([refresh(), refreshSummary()])}
+      onRefresh={() =>
+        void Promise.all([refresh(), refreshSummary(), refreshDash(), outbound.reload()])
+      }
       gap={space.gapWide}
     >
       <StatusBar style="dark" />
@@ -144,7 +171,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t.switchBusiness}
-          onPress={() => router.push("/(app)/(tabs)/account")}
+          onPress={() => router.push("/switch-business" as Href)}
           style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",
@@ -175,167 +202,379 @@ export default function HomeScreen() {
           </Text>
           <Icon name="chevronDown" size={16} color={color.muted} strokeWidth={2} />
         </Pressable>
-
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {summary && summary.capture_streak_days > 0 ? (
-            <Pill
-              label={String(summary.capture_streak_days)}
-              tone="outline"
-              height={32}
-              fontSize={13}
-              icon={<Icon name="flame" size={15} color={color.danger} strokeWidth={2} />}
-              style={{ gap: 4 }}
-            />
-          ) : null}
-          <RoundButton
-            icon="bell"
-            accessibilityLabel={t.notifications}
-            badge={Boolean(summary && summary.needs_review_count > 0)}
-            onPress={() => router.push("/(app)/(tabs)/invoices")}
-          />
-        </View>
+        <RoundButton
+          icon="bell"
+          accessibilityLabel={t.notifications}
+          badge={hasTodo}
+          onPress={() => documents("expenses")}
+        />
       </View>
 
       <View>
         <Text style={text.caption}>{name ? `${greeting}, ${name}` : greeting}</Text>
-        <Text style={[text.screenTitle, { marginTop: 2, lineHeight: 33 }]}>
-          {fill(t.letsClose, { month }, locale)}
-        </Text>
+        <Text style={[text.screenTitle, { marginTop: 2, lineHeight: 34 }]}>{t.homeTitle}</Text>
       </View>
 
-      {error ? (
-        <Text selectable style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.danger }}>
-          {error}
-        </Text>
+      {/* Income is the reward; the button under it is the job. */}
+      <Card tone="deep" radius={radius.hero} padding={space.cardWidest} style={{ gap: space.gapWide }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.insightsTitle}
+          onPress={() => router.push("/insights" as Href)}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.onDeepMuted }}>
+              {fill(t.incomeOf, { month }, locale)}
+            </Text>
+            <Text
+              adjustsFontSizeToFit
+              numberOfLines={1}
+              style={[text.insightNumber, { color: color.surface, marginTop: 4 }]}
+            >
+              {formatMoney(dash?.money_in ?? 0, currency, locale)}
+            </Text>
+            {dash ? (
+              <Text style={{ fontFamily: font.body, fontSize: 13, color: color.onDeepSoft, marginTop: 2 }}>
+                {fill(t.lastMonthWas, { amount: formatMoney(dash.previous_money_in, currency, locale) }, locale)}
+              </Text>
+            ) : null}
+          </View>
+          <Icon name="bars" size={22} color={color.accent} strokeWidth={2} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={newDocLabel(primary, t)}
+          onPress={() => router.push(invoiceFormHref(primary) as Href)}
+          style={({ pressed }) => ({
+            height: 60,
+            borderRadius: radius.button,
+            borderCurve: "continuous",
+            backgroundColor: color.accent,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Icon name="plus" size={22} color={color.ink} strokeWidth={2.6} />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{ fontFamily: font.bodySemi, fontSize: 18, color: color.ink }}
+          >
+            {newDocLabel(primary, t)}
+          </Text>
+        </Pressable>
+
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <DeepChip
+            icon="send"
+            label={docTypeLabel(secondary, t)}
+            onPress={() => router.push(invoiceFormHref(secondary) as Href)}
+          />
+          <DeepChip
+            icon="invoice"
+            label={t.otherDocument}
+            grow={false}
+            onPress={() => router.push("/new-document" as Href)}
+          />
+        </View>
+      </Card>
+
+      {again.length > 0 ? (
+        <View>
+          <SectionHeader
+            title={t.billAgain}
+            action={t.seeAll}
+            onAction={() => router.navigate("/(app)/(tabs)/customers" as Href)}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -space.screen }}
+            contentContainerStyle={{ gap: 10, paddingHorizontal: space.screen }}
+          >
+            {again.map((customer) => {
+              const type = customer.lastType ?? primary;
+              return (
+                <Pressable
+                  key={customer.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.bill} ${customer.name}`}
+                  onPress={() => router.push(invoiceFormHref(type, customer.id) as Href)}
+                  style={({ pressed }) => ({
+                    width: 124,
+                    padding: 12,
+                    gap: 8,
+                    borderRadius: radius.cardTight,
+                    borderCurve: "continuous",
+                    backgroundColor: color.surface,
+                    borderWidth: 1,
+                    borderColor: color.border,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <CustomerAvatar name={customer.name} size={40} />
+                  <View>
+                    <Text numberOfLines={1} style={{ fontFamily: font.bodySemi, fontSize: 14, color: color.ink }}>
+                      {customer.name}
+                    </Text>
+                    <Text numberOfLines={1} style={[text.captionSmall, { marginTop: 2 }]}>
+                      {docTypeLabel(type, t)}
+                    </Text>
+                    <Text numberOfLines={1} style={[text.captionSmall, { fontVariant: ["tabular-nums"] }]}>
+                      {formatMoney(customer.lastTotal, customer.currency, locale)}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Icon name="plus" size={14} color={color.deep} strokeWidth={2.4} />
+                    <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: color.deep }}>{t.bill}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       ) : null}
 
-      <HeroCard
-        empty={empty}
-        monthLabel={fill(t.monthBooks, { month }, locale)}
-        percent={summary?.readiness_percent ?? 0}
-        vat={formatMoney(summary?.vat_reclaimable ?? 0, currency, locale)}
-        toGo={summary?.documents_to_go ?? 0}
-        t={t}
-        locale={locale}
-      />
-
-      {fromInbox.length > 0 ? (
-        <Card radius={radius.cardTight} padding={space.card}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <IconTile name="mail" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
-                {fromInbox.length === 1
-                  ? t.inboxFoundOne
-                  : fill(t.inboxFound, { count: fromInbox.length }, locale)}
-              </Text>
-              <Text numberOfLines={1} style={[text.caption, { marginTop: 2 }]}>
-                {vendorSummary(fromInbox, locale)}
-              </Text>
+      {dash && dash.unpaid_count > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.waitingPayment}
+          onPress={() => documents("income")}
+          style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+        >
+          <Card radius={radius.cardTight} padding={space.card} style={{ backgroundColor: color.warnBg, borderWidth: 0 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Icon name="clock" size={22} color={color.warn} strokeWidth={2} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
+                  {t.waitingPayment}
+                </Text>
+                <Text numberOfLines={1} style={[text.caption, { marginTop: 2, color: color.warnChip }]}>
+                  {fill(
+                    dash.unpaid_count === 1 ? t.oneDocAndAmount : t.docsAndAmount,
+                    { count: dash.unpaid_count, amount: formatMoney(dash.unpaid_total, currency, locale) },
+                    locale,
+                  )}
+                </Text>
+              </View>
+              <Forward locale={locale} />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.addAll}
-              disabled={addingAll}
-              onPress={() => void addAll()}
-              style={({ pressed }) => ({
-                height: 36,
-                paddingHorizontal: 14,
-                borderRadius: radius.pill,
-                backgroundColor: color.ink,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: addingAll ? 0.5 : pressed ? 0.8 : 1,
-              })}
-            >
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 13, color: color.surface }}>
-                {addingAll ? t.loading : t.addAll}
-              </Text>
-            </Pressable>
-          </View>
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {hasTodo ? (
+        <View>
+          <SectionHeader title={t.toDo} />
+          <RowGroup>
+            {drafts.length > 0 ? (
+              <TodoRow
+                icon="invoice"
+                title={drafts.length === 1 ? t.oneDraftToFinish : fill(t.draftsToFinish, { count: drafts.length }, locale)}
+                subtitle={drafts
+                  .map((row) => row.customer_name)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .join(", ")}
+                locale={locale}
+                onPress={() => documents("income")}
+              />
+            ) : null}
+            {fromInbox.length > 0 ? (
+              <TodoRow
+                icon="mail"
+                title={fromInbox.length === 1 ? t.inboxFoundOne : fill(t.inboxFound, { count: fromInbox.length }, locale)}
+                subtitle={vendorSummary(fromInbox, locale)}
+                locale={locale}
+                trailing={
+                  <TextButton
+                    label={addingAll ? t.loading : t.addAll}
+                    disabled={addingAll}
+                    onPress={() => void addAll()}
+                    size={13}
+                  />
+                }
+              />
+            ) : null}
+            {toReview > 0 ? (
+              <TodoRow
+                icon="scan"
+                title={toReview === 1 ? t.oneExpenseToApprove : fill(t.expensesToApprove, { count: toReview }, locale)}
+                locale={locale}
+                onPress={() => documents("expenses")}
+              />
+            ) : null}
+            {dash && dash.duplicate_count > 0 ? (
+              <TodoRow
+                icon="copy"
+                title={fill(t.duplicatesFound, { count: dash.duplicate_count }, locale)}
+                subtitle={t.duplicatesHintShort}
+                locale={locale}
+                onPress={() => router.push("/duplicates")}
+              />
+            ) : null}
+            {outbox.length > 0 ? (
+              <TodoRow
+                icon="clock"
+                title={t.outbox}
+                subtitle={outbox.map((item) => item.name).join(", ")}
+                locale={locale}
+                trailing={
+                  <TextButton
+                    label={retrying ? t.loading : t.retry}
+                    disabled={retrying}
+                    onPress={() => void retryOutbox()}
+                    size={13}
+                  />
+                }
+              />
+            ) : null}
+          </RowGroup>
           {addError ? (
             <Text selectable style={[text.captionSmall, { color: color.danger, marginTop: 8 }]}>
               {addError}
             </Text>
           ) : null}
-        </Card>
+        </View>
       ) : null}
 
-      {outbox.length > 0 ? (
-        <Card radius={radius.cardTight} padding={space.card}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <IconTile name="clock" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
-                {t.outbox}
-              </Text>
-              <Text numberOfLines={1} style={[text.caption, { marginTop: 2 }]}>
-                {outbox.map((item) => item.name).join(", ")}
-              </Text>
-            </View>
-            <TextButton
-              label={retrying ? t.loading : t.retry}
-              disabled={retrying}
-              onPress={() => void retryOutbox()}
-              size={13}
-            />
-          </View>
-        </Card>
-      ) : null}
-
-      {dash && dash.duplicate_count > 0 ? (
-        <Card radius={radius.cardTight} padding={space.card}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <IconTile name="copy" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>
-                {fill(t.duplicatesFound, { count: dash.duplicate_count }, locale)}
-              </Text>
-              <Text numberOfLines={1} style={[text.caption, { marginTop: 2 }]}>
-                {t.duplicatesHintShort}
-              </Text>
-            </View>
-            <TextButton label={t.reviewDuplicates} onPress={() => router.push("/duplicates")} size={13} />
-          </View>
-        </Card>
-      ) : null}
-
-      {books && books.recent.length > 0 ? (
+      {recent.length > 0 ? (
         <View>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <Text style={{ fontFamily: font.bodySemi, fontSize: 16, color: color.ink }}>
-              {t.recentCaptures}
-            </Text>
-            <TextButton
-              label={t.seeAll}
-              size={13}
-              onPress={() => router.push("/(app)/(tabs)/invoices")}
-            />
-          </View>
+          <SectionHeader title={t.recentDocuments} action={t.seeAll} onAction={() => documents("income")} />
           <RowGroup>
-            {books.recent.map((row) => (
-              <CaptureRow
+            {recent.map((row) => (
+              <ListRow
                 key={row.id}
-                row={row}
-                locale={locale}
-                onPress={() => router.push(`/expense/${row.id}`)}
+                leading={<CustomerAvatar name={row.customer_name ?? "?"} size={40} />}
+                title={row.customer_name ?? row.formatted_number ?? "—"}
+                subtitle={[docTypeLabel(row.document_type, t), row.formatted_number].filter(Boolean).join(" · ")}
+                trailing={
+                  <View style={{ alignItems: "flex-end", gap: 2 }}>
+                    <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: color.ink, fontVariant: ["tabular-nums"] }}>
+                      {formatMoneyPrecise(Number(row.total ?? 0), row.currency ?? "ILS", locale)}
+                    </Text>
+                    <StatusPill status={row.status} />
+                  </View>
+                }
+                onPress={() => router.push(`/document/${row.id}`)}
               />
             ))}
           </RowGroup>
         </View>
+      ) : outbound.rows !== null ? (
+        <Card radius={radius.cardTight} padding={space.cardWide} style={{ gap: 6 }}>
+          <Text style={{ fontFamily: font.bodySemi, fontSize: 15, color: color.ink }}>{t.firstDocTitle}</Text>
+          <Text style={[text.caption, { lineHeight: 19 }]}>{t.firstDocBody}</Text>
+          <TextButton label={t.whatHappened} onPress={() => router.push("/new-document" as Href)} size={14} />
+        </Card>
       ) : null}
     </Screen>
   );
 }
 
-function vendorSummary(rows: Capture[], locale: string): string {
+function DeepChip({
+  icon,
+  label,
+  onPress,
+  grow = true,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  grow?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexGrow: grow ? 1 : 0,
+        height: 40,
+        paddingHorizontal: 14,
+        borderRadius: radius.pill,
+        backgroundColor: color.deepCard,
+        borderWidth: 1,
+        borderColor: color.deepBorder,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      <Icon name={icon} size={16} color={color.onDeepSoft} strokeWidth={2} />
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.bodySemi, fontSize: 13.5, color: color.onDeepSoft }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        marginBottom: 8,
+      }}
+    >
+      <Text style={{ fontFamily: font.bodySemi, fontSize: 16, color: color.ink }}>{title}</Text>
+      {action && onAction ? <TextButton label={action} size={13} onPress={onAction} /> : null}
+    </View>
+  );
+}
+
+function Forward({ locale }: { locale: Locale }) {
+  return (
+    <Icon
+      name={locale === "he" ? "chevronLeft" : "chevronRight"}
+      size={18}
+      color={color.muted}
+      strokeWidth={2}
+    />
+  );
+}
+
+function TodoRow({
+  icon,
+  title,
+  subtitle,
+  locale,
+  onPress,
+  trailing,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  locale: Locale;
+  onPress?: () => void;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <ListRow
+      leading={<IconTile name={icon} size={40} iconSize={20} />}
+      title={title}
+      subtitle={subtitle || null}
+      trailing={trailing ?? (onPress ? <Forward locale={locale} /> : undefined)}
+      onPress={onPress}
+    />
+  );
+}
+
+function vendorSummary(rows: Capture[], locale: Locale): string {
   const names = rows.map((row) => row.vendor).filter((name): name is string => Boolean(name));
   const unique = [...new Set(names)];
   if (unique.length === 0) return "";
@@ -344,97 +583,3 @@ function vendorSummary(rows: Capture[], locale: string): string {
   return `${unique.slice(0, 2).join(", ")} ${locale === "he" ? `ועוד ${rest}` : `and ${rest} more`}`;
 }
 
-function HeroCard({
-  empty,
-  monthLabel,
-  percent,
-  vat,
-  toGo,
-  t,
-  locale,
-}: {
-  empty: boolean;
-  monthLabel: string;
-  /** Whole percent straight from `GET /books`. */
-  percent: number;
-  vat: string;
-  toGo: number;
-  t: ReturnType<typeof strings>;
-  locale: "en" | "he";
-}) {
-  const dots = Math.min(Math.max(toGo, 0), 6);
-
-  return (
-    <Card tone="deep" radius={radius.hero} padding={space.cardWidest} style={{ gap: space.gapWide }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontFamily: font.bodyMedium, fontSize: 13, color: color.onDeepMuted }}>
-            {empty ? t.scanFirstTitle : monthLabel}
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={[text.heroNumber, { color: color.surface, marginTop: 6 }]}
-          >
-            {percent}%
-          </Text>
-          <Text
-            style={{
-              fontFamily: font.body,
-              fontSize: 14,
-              color: color.onDeepSoft,
-              marginTop: 4,
-            }}
-          >
-            {empty ? t.scanFirstBody : t.readyForAccountant}
-          </Text>
-        </View>
-        <ProgressRing value={percent / 100} track={color.deepTrack} fill={color.accent}>
-          <Icon name="check" size={28} color={color.surface} strokeWidth={3} />
-        </ProgressRing>
-      </View>
-
-      <View style={{ height: 1, backgroundColor: color.deepDivider }} />
-
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <View>
-          <Text
-            style={{
-              fontFamily: font.display,
-              fontSize: 24,
-              color: color.accent,
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {vat}
-          </Text>
-          <Text style={{ fontFamily: font.body, fontSize: 13, color: color.onDeepMuted }}>
-            {t.vatReclaim}
-          </Text>
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          {dots > 0 ? (
-            <View style={{ flexDirection: "row", gap: 4 }}>
-              {Array.from({ length: dots }, (_, index) => (
-                <View
-                  key={index}
-                  style={{ width: 18, height: 6, borderRadius: 3, backgroundColor: color.deepDots }}
-                />
-              ))}
-            </View>
-          ) : null}
-          <Text
-            style={{
-              fontFamily: font.body,
-              fontSize: 13,
-              color: color.onDeepSoft,
-              marginTop: dots > 0 ? 6 : 0,
-            }}
-          >
-            {toGo <= 0 ? t.allCaughtUp : toGo === 1 ? t.oneInvoiceToGo : fill(t.invoicesToGo, { count: toGo }, locale)}
-          </Text>
-        </View>
-      </View>
-    </Card>
-  );
-}

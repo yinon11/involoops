@@ -70,6 +70,7 @@ export default async function CreatorTemplatePage() {
           name: identity.name,
           address: identity.address,
           taxId: identity.taxId ?? "",
+          entityType: identity.entityType ?? null,
           hasEntity: Boolean(businessEntity),
         }}
         settingsContact={{

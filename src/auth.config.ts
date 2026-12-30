@@ -46,6 +46,8 @@ function isPublicRoute(pathname: string): boolean {
     path === "/" ||
     path === "/privacy" ||
     path === "/terms" ||
+    // How to delete an account; Google Play links here, so no sign-in.
+    path === "/delete-account" ||
     path === "/accessibility" ||
     path === "/license" ||
     // Original ITA registration certificate, linked from the public license page.

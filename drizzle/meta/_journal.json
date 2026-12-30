@@ -524,7 +524,14 @@
       "idx": 74,
       "version": "7",
       "when": 1792602050000,
-      "tag": "0074_credit_note_replay",
+      "tag": "0074_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1792602100000,
+      "tag": "0075_credit_note_replay",
       "breakpoints": true
     }
   ]

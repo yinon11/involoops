@@ -30,7 +30,7 @@ export function ScanResultSheet({
   onDismiss: () => void;
 }) {
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
   // The glyph does not mirror on its own: "forward" is left in Hebrew.

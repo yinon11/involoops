@@ -13,9 +13,10 @@ import { TextField } from "@/components/text-field";
 import { PrimaryButton } from "@/components/ui";
 import { color, font, space, text } from "@/theme";
 
+/** Hebrew unless the phone itself is set to English. */
 function deviceLocale(): Locale {
   const tag = Intl.DateTimeFormat().resolvedOptions().locale ?? "";
-  return tag.toLowerCase().startsWith("he") ? "he" : "en";
+  return tag.toLowerCase().startsWith("en") ? "en" : "he";
 }
 
 export default function LoginScreen() {

@@ -20,7 +20,7 @@ interface InvoiceRow {
 
 export default function AccountantScreen() {
   const { session } = useSession();
-  const locale: Locale = session?.user.locale ?? "en";
+  const locale: Locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const [rows, setRows] = useState<InvoiceRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);

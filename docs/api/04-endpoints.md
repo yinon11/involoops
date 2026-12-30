@@ -107,6 +107,8 @@ An `ACTIVE` row whose refresh token has already lapsed reports `expired`: `shaam
 - Wraps `createOutboundInvoice()`.
 - Returns `201` with the full document.
 
+- A line may name the saved item it came from: `productId` (an id from `GET /products`) or `sku`. It is a reference only — `description` and `unitPrice` are still sent by the caller (use the product's `line_unit_price`), and may differ from the saved item for this one document. The reference must belong to the account; an unknown one is `422 validation_failed`. The SKU is stored on the line and never printed.
+
 ### `GET /outbound-invoices/{id}`
 - Scopes: `outbound:read`.
 
@@ -177,6 +179,29 @@ An `ACTIVE` row whose refresh token has already lapsed reports `expired`: `shaam
 
 ### `GET / PATCH / DELETE /customers/{id}`
 - Standard CRUD. `DELETE` blocks if the customer is referenced by any outbound invoice (return `409 in_use`); use soft-delete or merge.
+
+## Products (saved items)
+
+The products and services a business sells, kept so a document line can be filled from them. One price in one currency per product.
+
+### `GET /products`
+- Scopes: `products:read`. Filters: `q` (name, SKU, barcode or description), `include_archived` (default `false`). Sort: `-created_at`.
+- Each product: `{ id, name, description, sku, barcode, unit_price, price_includes_vat, currency, unit, kind, active, line_unit_price, created_at, updated_at }`.
+- `unit_price` is the price as saved; `price_includes_vat` says whether it includes VAT. `line_unit_price` is the before-VAT price to put on a document line that carries VAT (4 decimals when converted, so the document total comes back to the saved price). On a document without VAT, use `unit_price`.
+
+### `POST /products`
+- Scopes: `products:write`. Idempotency: `req`.
+- Body: `{ name, description?, sku?, barcode?, unit_price?, price_includes_vat?, currency?, unit?, kind? }`. `kind` is `service` (default) or `goods`; `currency` defaults to `ILS`.
+- `sku` (20 characters at most, compared case-insensitively) and `barcode` (EAN-8, UPC-A, EAN-13 or GTIN-14 with a valid check digit) are each unique per account: a clash is `409 conflict`. Names need not be unique.
+
+### `POST /products/bulk`
+- Scopes: `products:write`. Idempotency: `req`. Counts as **one** request against the rate limit.
+- Body: `{ products: [ … ], on_duplicate?: "skip" | "update" }` — 1 to **500** items in the `POST /products` shape.
+- Duplicates are matched against the account's products and earlier items in the request by `sku`, else `barcode`, else exact `name` (a name does not match when the two carry different codes). `"update"` writes the item's non-empty values only.
+- Response `200`: same `bulk_result` shape as `POST /customers/bulk`; `matched_by` is `sku`, `barcode`, `name` or `earlier_item`.
+
+### `GET / PATCH / DELETE /products/{id}`
+- `PATCH` takes any of the create fields plus `active`. `DELETE` archives (`active: false`): a product is never removed, since document lines refer to it. Archived products are hidden from the document form and from `GET /products` unless `include_archived=true`.
 
 ---
 

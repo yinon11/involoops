@@ -281,15 +281,15 @@ export function TemplatePreview({
   const labels =
     lang === "he"
       ? {
-          signedBy: "חתום דיגיטלית על ידי InvoLoops",
+          signedBy: "מסמך ממוחשב · חתום דיגיטלית על ידי InvoLoops",
           signedAt: "נחתם ב",
           keyId: "מזהה מפתח",
           hash: "טביעת hash",
-          verifyCta: "אימות חשבונית",
+          verifyCta: "אימות מסמך",
           qrAlt: "קוד QR לאימות",
         }
       : {
-          signedBy: "Digitally signed by InvoLoops",
+          signedBy: "Computerized document · Digitally signed by InvoLoops",
           signedAt: "Signed at",
           keyId: "Key ID",
           hash: "Hash",

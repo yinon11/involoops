@@ -14,7 +14,7 @@ const CHOICES: Locale[] = ["en", "he"];
 
 export default function LanguageScreen() {
   const { session, setSession } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Locale | null>(null);

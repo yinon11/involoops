@@ -123,6 +123,8 @@ export interface TemplateConfig {
   businessPhone?: string;
   businessEmail?: string;
   businessTaxId?: string;
+  /** Issuer business type; an Osek Patur's number is labelled "עוסק פטור". */
+  businessEntityType?: string | null;
   businessWebsite?: string;
   showVatBreakdown: boolean;
   /**
@@ -142,6 +144,10 @@ export interface InvoiceLineItem {
   quantity: number;
   unitPrice: number;
   total: number;
+  /** Saved product the line was filled from. See `OutboundLineItem`. */
+  productId?: string;
+  sku?: string;
+  unit?: string;
 }
 
 export interface InvoiceData {

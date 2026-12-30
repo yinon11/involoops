@@ -9,6 +9,59 @@ import path from "node:path";
 
 const GUIDE_ROOT = path.join(process.cwd(), "docs", "user-guide");
 
+/**
+ * "Screen by screen" is not a folder under docs/user-guide. Its articles are
+ * the per-screen guides in docs/help-pages, which the in-app help agent also
+ * reads (src/lib/help-agent/page-guide.ts). One copy serves both, so the site
+ * and the agent can never disagree about what a button does. Agent-only lines
+ * and highlight keys are stripped here; see `screenMarkdown`.
+ */
+const SCREENS_DIR = "screens";
+const HELP_PAGES_ROOT = path.join(process.cwd(), "docs", "help-pages");
+
+/** Display order of the screen guides: the order of the sidebar. */
+export const SCREEN_GUIDE_ORDER: readonly string[] = [
+  "_shell",
+  "app",
+  "new-invoice",
+  "document",
+  "money-in",
+  "outbound",
+  "new-credit",
+  "collections",
+  "payment-links",
+  "payment-link-new",
+  "payment-link-detail",
+  "clients",
+  "client-detail",
+  "clients-import",
+  "items",
+  "items-import",
+  "upload",
+  "money-out",
+  "pending",
+  "duplicates",
+  "vendors",
+  "vendor-detail",
+  "invoices",
+  "invoice-detail",
+  "tax-estimates",
+  "uniform-structure",
+  "hashavshevet",
+  "ita",
+  "projects",
+  "project-detail",
+  "settings",
+  "business",
+  "template",
+  "payments",
+  "payments-grow",
+  "api-keys",
+  "tutorials",
+  "ita-guide",
+  "contact",
+];
+
 export const GUIDE_SECTIONS: { dir: string; title: string }[] = [
   { dir: "01-getting-started", title: "Getting started" },
   { dir: "02-expenses", title: "Expenses" },
@@ -18,6 +71,7 @@ export const GUIDE_SECTIONS: { dir: string; title: string }[] = [
   { dir: "06-team-and-access", title: "Team and access" },
   { dir: "07-settings-and-billing", title: "Settings and billing" },
   { dir: "08-integrations-api", title: "Integrations" },
+  { dir: SCREENS_DIR, title: "Screen by screen" },
   { dir: "09-help", title: "Help" },
 ];
 
@@ -93,10 +147,70 @@ function parseArticle(sectionDir: string, filename: string, raw: string): GuideA
   };
 }
 
+/**
+ * A help-page file as a guide article. Lines meant only for the help agent
+ * ("Go next:", "Agent:") and highlight keys in parentheses, such as
+ * "(doc-issue)" or "(nav-new, nav-home)", are left out: they are instructions
+ * to the agent, not text for a reader.
+ */
+export function screenMarkdown(raw: string): string {
+  return raw
+    .split("\n")
+    .filter((line) => !/^\s*(Go next|Agent):/.test(line))
+    .map((line) =>
+      line
+        .replace(/^IRON RULE:\s*/, "Tip: ")
+        .replace(/\s*Always mention this first[^.]*\.[^.]*\.?$/, "")
+        .replace(/\s*\(page key:[^)]*\)/g, "")
+        .replace(/\s?\((?:[a-z0-9]+-[a-zA-Z0-9-]+)(?:,\s*[a-z0-9]+-[a-zA-Z0-9-]+)*\)/g, ""),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function screenSlugFromKey(key: string): string {
+  return key === "_shell" ? "app-frame" : key;
+}
+
+function screenKeyFromSlug(slug: string): string | null {
+  const key = slug === "app-frame" ? "_shell" : slug;
+  return SCREEN_GUIDE_ORDER.includes(key) ? key : null;
+}
+
+function parseScreenArticle(key: string, raw: string): GuideArticle {
+  const markdown = screenMarkdown(raw);
+  const slug = [SCREENS_DIR, screenSlugFromKey(key)];
+  const title = markdown.match(/^#\s+(.+)\s*$/m)?.[1]?.trim() ?? key;
+  const lede = markdown.match(/^Purpose:\s*(.+)$/m)?.[1]?.trim() ?? "";
+  return {
+    slug,
+    href: `/developers/guide/${slug.join("/")}`,
+    sectionDir: SCREENS_DIR,
+    sectionTitle: sectionTitle(SCREENS_DIR),
+    title,
+    lede,
+    markdown,
+  };
+}
+
+function readScreenArticle(key: string): GuideArticle | null {
+  const abs = path.join(HELP_PAGES_ROOT, `${key}.md`);
+  if (!fs.existsSync(abs)) return null;
+  return parseScreenArticle(key, fs.readFileSync(abs, "utf8"));
+}
+
 export function listGuideArticles(): GuideArticle[] {
   const articles: GuideArticle[] = [];
   if (!fs.existsSync(GUIDE_ROOT)) return articles;
   for (const section of GUIDE_SECTIONS) {
+    if (section.dir === SCREENS_DIR) {
+      for (const key of SCREEN_GUIDE_ORDER) {
+        const article = readScreenArticle(key);
+        if (article) articles.push(article);
+      }
+      continue;
+    }
     const dir = path.join(GUIDE_ROOT, section.dir);
     if (!fs.existsSync(dir)) continue;
     const files = fs
@@ -117,6 +231,10 @@ export function getGuideArticle(slug: string[]): GuideArticle | null {
   if (slug.length !== 2) return null;
   if (slug.some((part) => part.includes("..") || part.includes("/") || part.includes("\\"))) {
     return null;
+  }
+  if (slug[0] === SCREENS_DIR) {
+    const key = screenKeyFromSlug(slug[1]);
+    return key ? readScreenArticle(key) : null;
   }
   const rel = path.join(slug[0], `${slug[1]}.md`);
   const abs = path.join(GUIDE_ROOT, rel);

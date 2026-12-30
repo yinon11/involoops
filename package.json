@@ -12,6 +12,7 @@
     "oauth:gen-jwks": "tsx src/lib/oauth/gen-jwks.ts",
     "test:email-limits": "node --import tsx --test src/lib/email/send-limits.test.ts src/lib/email/sender-country.test.ts src/lib/email/disposable.test.ts src/lib/email/intake-reply-policy.test.ts src/lib/email/sns-verify.test.ts src/lib/http/client-ip.test.ts src/lib/outbound/invoice-email-template-rules.test.ts",
     "test:oauth-jwks": "node --test src/lib/oauth/jwks.test.ts",
+    "test:products": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/lib/products/products.test.ts",
     "test:customer-import": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/lib/customers/import/import.test.ts"
   },
   "dependencies": {

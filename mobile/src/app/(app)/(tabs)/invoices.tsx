@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/icons";
@@ -29,6 +29,7 @@ import { useBooks, type Capture } from "@/hooks/use-books";
 import { useBooksSummary } from "@/hooks/use-books-summary";
 import { useOutbound, type OutboundRow } from "@/hooks/use-outbound";
 import { useSession } from "@/hooks/use-session";
+import { docTypeLabel } from "@/documents/doc-kinds";
 import { CATEGORY_KEYS, categoryLabel, type CategoryKey } from "@/utils/categories";
 import {
   currentMonthKey,
@@ -45,14 +46,19 @@ type Filter = "all" | "review" | CategoryKey;
 export default function InvoicesScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const locale = session?.user.locale ?? "en";
+  const locale = session?.user.locale ?? "he";
   const t = strings(locale);
   const insets = useSafeAreaInsets();
   const { books, error, refreshing, refresh, loadMore, loadingMore, hasMore } = useBooks(50);
   const { summary, refresh: refreshSummary } = useBooksSummary();
   const outbound = useOutbound();
 
-  const [side, setSide] = useState<Side>("expenses");
+  const params = useLocalSearchParams<{ side?: string }>();
+  // Issuing is the main job, so the list opens on what this business issued.
+  const [side, setSide] = useState<Side>(params.side === "expenses" ? "expenses" : "income");
+  useEffect(() => {
+    if (params.side === "expenses" || params.side === "income") setSide(params.side);
+  }, [params.side]);
   const [filter, setFilter] = useState<Filter>("all");
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -145,7 +151,7 @@ export default function InvoicesScreen() {
             }}
           />
         ) : (
-          <Text style={[text.screenTitle, { flex: 1 }]}>{t.tabInvoices}</Text>
+          <Text style={[text.screenTitle, { flex: 1 }]}>{t.tabDocuments}</Text>
         )}
         <View style={{ flexDirection: "row", gap: 8 }}>
           <RoundButton
@@ -158,8 +164,8 @@ export default function InvoicesScreen() {
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t.newInvoice}
-            onPress={() => router.push("/invoice/new")}
+            accessibilityLabel={t.otherDocument}
+            onPress={() => router.push("/new-document" as Href)}
             style={({ pressed }) => ({
               height: 44,
               paddingHorizontal: 16,
@@ -173,7 +179,7 @@ export default function InvoicesScreen() {
           >
             <Icon name="plus" size={16} color={color.accent} strokeWidth={2.4} />
             <Text style={{ fontFamily: font.bodySemi, fontSize: 14, color: color.surface }}>
-              {t.newInvoice}
+              {t.bill}
             </Text>
           </Pressable>
         </View>
@@ -184,8 +190,8 @@ export default function InvoicesScreen() {
         value={side}
         onChange={setSide}
         segments={[
-          { value: "expenses", label: fill(t.expensesTab, { count: books?.rows.length ?? 0 }, locale) },
           { value: "income", label: fill(t.incomeTab, { count: outbound.rows?.length ?? 0 }, locale) },
+          { value: "expenses", label: fill(t.expensesTab, { count: books?.rows.length ?? 0 }, locale) },
         ]}
       />
 
@@ -406,7 +412,7 @@ function IncomeRow({
         </View>
       }
       title={row.customer_name ?? row.formatted_number ?? row.draft_reference ?? "—"}
-      subtitle={[row.formatted_number ?? row.draft_reference, t.sourceIssued]
+      subtitle={[docTypeLabel(row.document_type, t), row.formatted_number ?? row.draft_reference]
         .filter(Boolean)
         .join(" · ")}
       trailing={

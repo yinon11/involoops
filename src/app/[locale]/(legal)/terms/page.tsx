@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const LAST_UPDATED = "December 6, 2026";
+const LAST_UPDATED = "December 29, 2026";
 
 export default async function TermsPage() {
   const locale = await getLocale();
@@ -61,7 +61,8 @@ export default async function TermsPage() {
         </li>
         <li>
           view income, expenses, VAT and profit, and export data and reports
-          (for example uniform-structure and PCN874 files);
+          (for example uniform-structure and PCN874 files, and an import file
+          for Hashavshevet);
         </li>
         <li>
           give access to team members and accountants, and connect other
@@ -72,7 +73,36 @@ export default async function TermsPage() {
       <p>
         The Service also shows sponsored offers from third parties (see
         Section 9). It is designed primarily for Israeli businesses and
-        supports Hebrew and English.
+        supports Hebrew and English. The software is registered with the
+        Israel Tax Authority for issuing documents.
+      </p>
+      <p>
+        <strong>What the Service does not do.</strong> The Service is not an
+        accountant, bookkeeper or tax adviser, and does not replace one. In
+        particular, it does not:
+      </p>
+      <ul>
+        <li>
+          prepare or file VAT reports (including zero reports), income tax or
+          National Insurance advance payments, annual reports or capital
+          declarations, or file anything else with any authority for you;
+        </li>
+        <li>
+          track or remind you of reporting or payment deadlines;
+        </li>
+        <li>
+          calculate or manage carried-forward losses, report capital-market
+          income, or reliably calculate depreciation, deductions, credits or
+          tax benefits;
+        </li>
+        <li>
+          run automated checks that find errors or missing records in your
+          books.
+        </li>
+      </ul>
+      <p>
+        Filing reports, paying taxes and meeting deadlines remain your
+        responsibility, or that of the accountant you choose.
       </p>
 
       <h2>2. Eligibility</h2>
@@ -90,6 +120,47 @@ export default async function TermsPage() {
         <li>You agree to notify us immediately at <a href={`mailto:${contact}`}>{contact}</a> of any unauthorized access or security breach.</li>
         <li>We may suspend, restrict, or terminate any account at our sole discretion, as described in Section 14.</li>
       </ul>
+      <p>
+        <strong>Each business opens its own account.</strong> An account
+        belongs to one business: the person or company whose name and tax
+        identification number appear in the account and on the documents
+        issued from it (the &ldquo;Account Holder&rdquo;).
+      </p>
+      <ul>
+        <li>
+          You may open an account only for your own business. If the business
+          is a company or partnership, its owner, a director or partner, or an
+          employee it has authorised may open the account for it, and the
+          company or partnership is the Account Holder.
+        </li>
+        <li>
+          You may not open, register or run an account in the name of, or
+          for, any other person or business, even with their consent, and
+          even if you are their accountant, bookkeeper, service provider or
+          another platform. Anyone who needs to work in a business&rsquo;s
+          account must be invited by that business (Section 8).
+        </li>
+        <li>
+          You may not use your account, or its API keys, webhooks or connected
+          apps, to issue documents in the name of, or for, any other person or
+          business, or to offer document issuing to other businesses as a
+          service.
+        </li>
+        <li>
+          The details in the account must be the Account Holder&rsquo;s own,
+          true details. Do not use another person&rsquo;s name, identity
+          number or tax number.
+        </li>
+        <li>
+          An account may not be sold, transferred or lent to another person
+          or business.
+        </li>
+      </ul>
+      <p>
+        We may ask you to show that you are the Account Holder or are
+        authorised to act for it, and we may suspend or close an account that
+        breaches these rules (Section 14).
+      </p>
 
       <h2>4. Fees, Plans, and Usage Limits</h2>
       <p>
@@ -198,7 +269,7 @@ export default async function TermsPage() {
         <li>You will not upload content that is unlawful, infringing, defamatory, malicious, or contains viruses or harmful code.</li>
       </ul>
 
-      <h2>6. Automated Data Extraction</h2>
+      <h2>6. Automated Data Extraction, Classification and Reports</h2>
       <p>
         The Service uses automated text parsing and, when necessary, an
         AI-powered vision model to extract fields from your documents. Extracted
@@ -206,6 +277,16 @@ export default async function TermsPage() {
         or omissions. You are solely responsible for reviewing and verifying
         the accuracy of extracted data before relying on it for any accounting,
         tax, legal, or financial purpose.
+      </p>
+      <p>
+        The same applies to everything the Service works out from your data:
+        how expenses are classified, the share of an expense it treats as
+        recognised for income tax or VAT (for example for a car, fuel, a home
+        office or software bought abroad), and its income, expense, VAT and
+        profit-and-loss figures. These figures are meant to give you a feel
+        for your business. They are estimates: they are not audited, are not
+        a substitute for books kept by an accountant, and must not be relied
+        on as the basis for any report, filing or tax payment.
       </p>
 
       <h2>7. Documents You Issue</h2>
@@ -236,6 +317,12 @@ export default async function TermsPage() {
         keys and secrets confidential. You can revoke access at any time in
         the Service. Data you direct us to send to a webhook or connected app
         leaves the Service at your instruction.
+      </p>
+      <p>
+        Inviting someone is the only way to let another person work in your
+        account. The access you give lets them act for your business only; it
+        does not let them, or you, open accounts for others or issue documents
+        in anyone else&rsquo;s name (Section 3).
       </p>
 
       <h2>9. Sponsored Offers</h2>
@@ -271,6 +358,8 @@ export default async function TermsPage() {
       <ul>
         <li>Use the Service for any unlawful purpose or in violation of these Terms;</li>
         <li>Upload content you do not have the right to upload;</li>
+        <li>Open or run an account for, or in the name of, another person or business, or issue documents in another&rsquo;s name (Section 3);</li>
+        <li>Resell or provide the Service to others, including as a white-label, multi-business or service-bureau offering;</li>
         <li>Attempt to gain unauthorized access to the Service, other accounts, or underlying infrastructure;</li>
         <li>Interfere with, disrupt, or overload the Service (including by excessive automated requests);</li>
         <li>Scrape or harvest data from the Service, or access it other than through its user interface, published API, or MCP server;</li>
@@ -407,7 +496,14 @@ export default async function TermsPage() {
         <li>These Terms, together with the Privacy Policy, constitute the entire agreement between you and TTP GO LTD regarding the Service.</li>
       </ul>
 
-      <h2>21. Contact</h2>
+      <h2>21. Support and Contact</h2>
+      <p>
+        The Service was built for the community. We do not provide
+        professional accounting or tax support, and we do not commit to
+        technical support or to any response time. We do try to answer
+        questions and fix problems you report to{" "}
+        <a href="mailto:support@involoops.com">support@involoops.com</a>.
+      </p>
       <p>
         TTP GO LTD
         <br />

@@ -4,6 +4,7 @@ import type { TemplateRendererProps } from "@/types/template";
 import {
   getCopyMarker,
   getDocumentHeading,
+  getIssuerTaxIdLabel,
   getTaxIdLabel,
 } from "@/lib/documents/headings";
 import { PaymentBlock } from "@/features/generator/components/outbound/payment-block";
@@ -60,6 +61,7 @@ export function ClassicTemplate({ config, invoice }: TemplateRendererProps) {
   const heading = getDocumentHeading(invoice.documentType, lang);
   const marker = getCopyMarker(invoice.copyMarker, lang);
   const taxIdLabel = getTaxIdLabel(lang);
+  const issuerTaxIdLabel = getIssuerTaxIdLabel(lang, config.businessEntityType);
 
   return (
     <div
@@ -102,7 +104,7 @@ export function ClassicTemplate({ config, invoice }: TemplateRendererProps) {
           </p>
           {config.businessTaxId && (
             <p className="text-gray-900">
-              <span className="text-gray-500">{taxIdLabel}:</span>{" "}
+              <span className="text-gray-500">{issuerTaxIdLabel}:</span>{" "}
               <span className="font-mono font-semibold">{config.businessTaxId}</span>
             </p>
           )}
