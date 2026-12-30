@@ -7,8 +7,9 @@ import {
   timestamp,
   index,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { users } from "./users";
 import { businessEntities } from "./business-entities";
 import { outboundInvoices } from "./outbound-invoices";
@@ -54,6 +55,9 @@ export const documentLinks = pgTable(
     /** Decimal string (e.g. "1234.56") for partial-credit links; NULL otherwise. */
     amount: numeric("amount", { precision: 14, scale: 2 }),
     reason: text("reason"),
+    // REST credits retain replay identity beyond the credential cache lifetime.
+    creditKeyHash: text("credit_key_hash"),
+    creditFingerprint: text("credit_fingerprint"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -62,6 +66,9 @@ export const documentLinks = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
   },
   (table) => [
+    uniqueIndex("document_links_credit_key_unique")
+      .on(table.businessEntityId, table.creditKeyHash)
+      .where(sql`${table.creditKeyHash} IS NOT NULL`),
     index("document_links_from_type_idx").on(
       table.fromDocumentId,
       table.linkType,

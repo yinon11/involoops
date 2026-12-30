@@ -91,10 +91,12 @@ export type IssueCreditNoteResult =
       creditNoteId: string;
       formattedNumber: string;
       signedAt: Date;
+      replayed?: true;
     }
   | {
       success: false;
       error: string;
+      idempotencyMismatch?: true;
       code?: CreditNoteValidationError;
       /**
        * Set when the per-customer daily cap blocked this credit note, so
@@ -108,6 +110,8 @@ export type IssueCreditNoteResult =
       dateOrder?: true;
     };
 
+class CreditReplayMismatch extends Error {}
+
 export class CreditNoteError extends Error {
   code?: CreditNoteValidationError;
   constructor(message: string, code?: CreditNoteValidationError) {
@@ -119,6 +123,7 @@ export class CreditNoteError extends Error {
 export async function issueCreditNoteOp(
   caller: CallerContext,
   params: IssueCreditNoteInput,
+  idempotency?: { key: string; fingerprint: string },
 ): Promise<IssueCreditNoteResult> {
   await requirePermission({
     userId: caller.userId,
@@ -217,6 +222,42 @@ export async function issueCreditNoteOp(
       `);
       const locked = lockedRows[0];
       if (!locked) throw new CreditNoteError("Invoice not found");
+
+      // The original row serializes retries, including concurrent cache misses.
+      // Check before balance/status validation: a full credit voids its original.
+      const creditKeyHash = idempotency
+        ? createHash("sha256").update(idempotency.key).digest("hex")
+        : null;
+      if (creditKeyHash && locked.business_entity_id === caller.businessEntityId) {
+        const [prior] = await tx
+          .select({
+            originalId: documentLinks.toDocumentId,
+            fingerprint: documentLinks.creditFingerprint,
+            creditNoteId: documentLinks.fromDocumentId,
+            formattedNumber: outboundInvoices.formattedNumber,
+            signedAt: documentSignatures.signedAt,
+          })
+          .from(documentLinks)
+          .innerJoin(outboundInvoices, eq(outboundInvoices.id, documentLinks.fromDocumentId))
+          .innerJoin(documentSignatures, eq(documentSignatures.documentId, documentLinks.fromDocumentId))
+          .where(and(
+            eq(documentLinks.businessEntityId, caller.businessEntityId),
+            eq(documentLinks.creditKeyHash, creditKeyHash),
+          ))
+          .limit(1);
+        if (prior) {
+          if (prior.originalId !== locked.id || prior.fingerprint !== idempotency?.fingerprint) {
+            throw new CreditReplayMismatch();
+          }
+          if (!prior.formattedNumber) throw new CreditNoteError("Missing credit number");
+          return {
+            replayed: true as const,
+            creditNoteId: prior.creditNoteId,
+            formattedNumber: prior.formattedNumber,
+            signedAt: prior.signedAt,
+          };
+        }
+      }
 
       const validation = validateCreditNoteRequest({
         original: {
@@ -391,15 +432,26 @@ export async function issueCreditNoteOp(
         );
       }
 
-      await tx.insert(documentLinks).values({
-        businessEntityId: caller.businessEntityId,
-        fromDocumentId: creditRow.id,
-        toDocumentId: locked.id,
-        linkType: validation.linkType,
-        amount: formatMoney(params.creditAmount),
-        reason,
-        createdByUserId: caller.userId,
-      });
+      const [link] = await tx
+        .insert(documentLinks)
+        .values({
+          creditKeyHash,
+          creditFingerprint: idempotency?.fingerprint,
+          businessEntityId: caller.businessEntityId,
+          fromDocumentId: creditRow.id,
+          toDocumentId: locked.id,
+          linkType: validation.linkType,
+          amount: formatMoney(params.creditAmount),
+          reason,
+          createdByUserId: caller.userId,
+        })
+        .onConflictDoNothing({
+          target: [documentLinks.businessEntityId, documentLinks.creditKeyHash],
+          where: sql`credit_key_hash IS NOT NULL`,
+        })
+        .returning({ id: documentLinks.id });
+      // The same key raced on a different original. Roll back the allocation.
+      if (!link) throw new CreditReplayMismatch();
 
       await appendAuditEntry({
         tx,
@@ -683,6 +735,8 @@ export async function issueCreditNoteOp(
       };
     });
 
+    if (out.replayed) return { success: true, ...out };
+
     // Publish the issued credit-note PDF to the operational object store
     // so `GET /api/v1/outbound-invoices/{id}/pdf` works immediately. Same
     // key shape as outbound issuance — overwritten if SHAAM later approves
@@ -850,6 +904,9 @@ export async function issueCreditNoteOp(
 
     return { success: true, ...out };
   } catch (err) {
+    if (err instanceof CreditReplayMismatch) {
+      return { success: false, error: "Credit request mismatch", idempotencyMismatch: true };
+    }
     if (err instanceof CreditNoteError) {
       return { success: false, error: err.message, code: err.code };
     }

@@ -52,6 +52,7 @@ export interface HandlerOptions<TBody> {
 export interface HandlerInput<TBody> {
   ctx: ApiAuthContext;
   body: TBody;
+  idempotency?: { key: string; fingerprint: string };
   req: NextRequest;
   url: URL;
   requestId: string;
@@ -107,7 +108,12 @@ export async function runApiRoute<TBody>(
       }
     }
 
-    const result = await fn({ ctx, body: body as TBody, req, url, requestId });
+    const result = await fn({
+      ctx, body: body as TBody, req, url, requestId,
+      idempotency: idempotencyKey && fingerprint
+        ? { key: idempotencyKey, fingerprint }
+        : undefined,
+    });
 
     if (idempotencyKey && fingerprint) {
       await storeIdempotency(
