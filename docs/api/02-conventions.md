@@ -107,6 +107,7 @@ Why cursor over offset? Offset pagination breaks when rows shift (common during 
 - Server stores `(api_key_id, idempotency_key)` → `request_fingerprint`, `response_status`, `response_body`, `created_at` for **24 hours**.
   - **Same key + same body** within window → original response replayed.
   - **Same key + different body** → `409 idempotency_replay_mismatch` (protects against accidental key reuse across distinct intents).
+- Credit notes additionally bind the key to the business and credit request for the lifetime of the document link. After a credential change or cache miss, a matching retry returns the existing credit note (current representation) with `Idempotent-Replay: true`. Reusing the key for another invoice or payload returns 409. Use a fresh key for each distinct partial refund, even when amounts match.
 - Storage: new `api_idempotency_keys` table; entries TTL'd by a daily cron.
 
 ```ts

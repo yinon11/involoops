@@ -39,7 +39,8 @@ export async function POST(
       body: outboundInvoiceCreditNoteSchema,
       idempotency: "required",
     },
-    async ({ ctx, body }) => {
+    async ({ ctx, body, idempotency }) => {
+      if (!idempotency) throw apiErrors.internal();
       const caller = await callerFromUserIdForCredit(ctx.user.id);
 
       const result = await issueCreditNoteOp(caller, {
@@ -52,9 +53,10 @@ export async function POST(
           unitPrice: l.unit_price,
           vatRate: l.vat_rate,
         })),
-      });
+      }, idempotency);
 
       if (!result.success) {
+        if (result.idempotencyMismatch) throw apiErrors.idempotencyReplayMismatch();
         if (result.documentsLocked) {
           throw outboundDocumentsLockedApiError();
         }
@@ -100,6 +102,7 @@ export async function POST(
 
       return {
         status: 201,
+        headers: result.replayed ? { "idempotent-replay": "true" } : undefined,
         body: {
           ...(row
             ? serializeOutboundInvoice(row)

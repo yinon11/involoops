@@ -519,6 +519,13 @@
       "when": 1792602000000,
       "tag": "0073_outbound_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1792602050000,
+      "tag": "0074_credit_note_replay",
+      "breakpoints": true
     }
   ]
 }
