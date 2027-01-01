@@ -322,14 +322,19 @@ const FIT_STEPS: ReadonlyArray<{ footer: FooterSize; zoom: number }> = [
 /** Height of the printable area of one PDF page, in CSS px. */
 const PAGE_CONTENT_PX = mmToCssPx(pdfContentHeightMm());
 const PAGE_TOP_PX = mmToCssPx(parseFloat(pdfMarginCss("top")));
+const PAGE_BOTTOM_PX = mmToCssPx(parseFloat(pdfMarginCss("bottom")));
+/** Space between two page sheets when the preview shows several. */
+const PAGE_GAP_PX = 16;
 
 /**
- * Show where the PDF's pages end, and shrink the footer the way the PDF
- * does when it alone would spill onto a new page.
+ * Work out where the PDF's pages end, and shrink the footer the way the
+ * PDF does when it alone would spill onto a new page.
  *
- * The sheet is one continuous flow, so page ends are estimated: every
- * printable page height, moved up to the top of a table row that would
- * straddle it (the PDF never splits a row). Close to the PDF, not exact.
+ * The sheet is one continuous flow, so page ends are estimated: one
+ * printable page height after the previous end, moved up to the top of a
+ * table row, a line of text or the signature footer that would straddle
+ * it. Close to the PDF, not exact. `TemplatePreview` draws each page as
+ * its own sheet from these.
  *
  * `step` indexes `FIT_STEPS`; -1 means no step fitted and the footer
  * stays full size on its own page, as in the PDF. It is keyed to the
@@ -366,28 +371,60 @@ function usePreviewPages(
           local(child.getBoundingClientRect().bottom),
         );
       }
-      const footerHeight = footer.getBoundingClientRect().height / k;
-      const pagesFor = (end: number) =>
-        Math.max(1, Math.ceil((end - PAGE_TOP_PX - 1) / PAGE_CONTENT_PX));
-      const contentPages = pagesFor(contentEnd);
-      const pages = pagesFor(contentEnd + footerHeight);
+      const footerBox = footer.getBoundingClientRect();
+      const footerHeight = footerBox.height / k;
 
-      if (pages > contentPages && step >= 0) {
-        const next = step + 1 < FIT_STEPS.length ? step + 1 : -1;
-        setFit({ key: layoutKey, step: next });
+      // Things a page may not cut through: table rows, each line of
+      // text, and the signature footer as a whole. A page ends at the
+      // top of the first one that would straddle its bottom edge.
+      const blocks: { top: number; bottom: number }[] = [];
+      for (const tr of Array.from(flow.querySelectorAll("tr"))) {
+        const r = tr.getBoundingClientRect();
+        blocks.push({ top: local(r.top), bottom: local(r.bottom) });
+      }
+      const walker = document.createTreeWalker(flow, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const r of Array.from(range.getClientRects())) {
+          blocks.push({ top: local(r.top), bottom: local(r.bottom) });
+        }
+      }
+      const footerBlock = {
+        top: local(footerBox.top),
+        bottom: local(footerBox.bottom),
+      };
+
+      const breaksFor = (end: number, withFooter: boolean) => {
+        const all = withFooter ? [...blocks, footerBlock] : blocks;
+        const out: number[] = [];
+        let start = PAGE_TOP_PX;
+        while (end - start > PAGE_CONTENT_PX + 1 && out.length < 50) {
+          const edge = start + PAGE_CONTENT_PX;
+          let cut = edge;
+          for (const blk of all) {
+            if (blk.top > start && blk.top < cut && blk.bottom > edge) {
+              cut = blk.top;
+            }
+          }
+          out.push(cut);
+          start = cut;
+        }
+        return out;
+      };
+      const contentPages = breaksFor(contentEnd, false).length + 1;
+      const next = breaksFor(
+        Math.max(contentEnd + footerHeight, footerBlock.bottom),
+        true,
+      );
+
+      if (next.length + 1 > contentPages && step >= 0) {
+        const nextStep = step + 1 < FIT_STEPS.length ? step + 1 : -1;
+        setFit({ key: layoutKey, step: nextStep });
         return;
       }
 
-      const rows = Array.from(flow.querySelectorAll("tr")).map((tr) => {
-        const r = tr.getBoundingClientRect();
-        return { top: local(r.top), bottom: local(r.bottom) };
-      });
-      const next: number[] = [];
-      for (let i = 1; i < pages; i++) {
-        const line = PAGE_TOP_PX + i * PAGE_CONTENT_PX;
-        const straddling = rows.find((r) => r.top < line && r.bottom > line);
-        next.push(straddling ? straddling.top : line);
-      }
       setBreaks((prev) =>
         prev.length === next.length &&
         prev.every((v, i) => Math.abs(v - next[i]) < 0.5)
@@ -462,76 +499,137 @@ export function TemplatePreview({
           qrAlt: "verification QR code",
         };
 
+  // Everything inside the page margins. Rendered once for measuring (the
+  // sheet below, which holds the refs) and, when the document runs past
+  // one page, once more per page as a clipped copy.
+  const renderFlow = (measured: boolean) => (
+    <div
+      ref={measured ? flowRef : undefined}
+      className="flex flex-1 flex-col"
+      style={zoom === 1 ? undefined : { zoom }}
+    >
+      {invoice.sandbox && (
+        <div className="mb-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-3 text-sm font-bold tracking-wide text-amber-900">
+          {SANDBOX_DOCUMENT_MARK}
+        </div>
+      )}
+      <Renderer config={config} invoice={invoice} />
+      {invoice.issuedWithoutAllocation && (
+        <div className="mt-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <p className="font-bold">{noAllocationNotice(invoice.language)}</p>
+          <p className="mt-1 text-xs">{noAllocationReason(invoice.language)}</p>
+        </div>
+      )}
+      {invoice.reverseCharge && (
+        <div className="mt-4 rounded-md border-2 border-gray-800 px-4 py-2.5 text-sm font-bold text-gray-900">
+          {reverseChargeCaption(invoice.language)}
+        </div>
+      )}
+      <SignatureFooter
+        labels={labels}
+        signature={signature}
+        invoiceDate={invoice.invoiceDate}
+        size={footerSize}
+        footerRef={measured ? footerRef : undefined}
+      />
+    </div>
+  );
+  const sheetStyle: React.CSSProperties = {
+    width: A4_WIDTH_PX,
+    minHeight: A4_HEIGHT_PX,
+    // The PDF's own page margins, so the preview runs out of room where
+    // the printed page does.
+    padding: `${pdfMarginCss("top")} ${pdfMarginCss("right")} ${pdfMarginCss("bottom")} ${pdfMarginCss("left")}`,
+  };
+  const watermarkEl = watermark ? (
+    <PreviewWatermark
+      text={documentWatermarkLabel(lang, watermark)}
+      language={lang}
+      fontId={config.fontId}
+    />
+  ) : null;
+
+  // Each printed page: where its slice of the flow starts and ends.
+  const paged = breaks.length > 0;
+  const starts = [PAGE_TOP_PX, ...breaks];
+  const pages = starts.map((start, i) => ({
+    start,
+    end: i < breaks.length ? breaks[i] : sheetHeight - PAGE_BOTTOM_PX,
+  }));
+  const pageStep = A4_HEIGHT_PX * scale + PAGE_GAP_PX;
+  const frameHeight = paged
+    ? pages.length * pageStep - PAGE_GAP_PX
+    : sheetHeight * scale;
+  const cardClass = "rounded-lg border border-gray-200 bg-white shadow-sm";
+
   return (
     <div
       ref={frameRef}
-      className={`relative overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm ${className ?? ""}`}
-      style={{ height: sheetHeight * scale }}
+      className={`relative ${paged ? "" : `overflow-hidden ${cardClass}`} ${className ?? ""}`}
+      style={{ height: frameHeight }}
     >
       <div
         ref={sheetRef}
         dir={dir}
+        aria-hidden={paged || undefined}
         className="absolute top-0 left-0 flex flex-col"
         style={{
-          width: A4_WIDTH_PX,
-          minHeight: A4_HEIGHT_PX,
-          // The PDF's own page margins, so the preview runs out of room
-          // where the printed page does.
-          padding: `${pdfMarginCss("top")} ${pdfMarginCss("right")} ${pdfMarginCss("bottom")} ${pdfMarginCss("left")}`,
+          ...sheetStyle,
           transform: `scale(${scale})`,
           transformOrigin: "top left",
+          // Measured, not shown, once the pages below take over.
+          visibility: paged ? "hidden" : undefined,
         }}
       >
-        {watermark && (
-          <PreviewWatermark
-            text={documentWatermarkLabel(lang, watermark)}
-            language={lang}
-            fontId={config.fontId}
-          />
-        )}
-        {breaks.map((top, i) => (
+        {!paged && watermarkEl}
+        {renderFlow(true)}
+      </div>
+      {paged &&
+        pages.map((page, i) => (
           <div
             key={i}
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-gray-300"
-            style={{ top }}
+            aria-hidden={i > 0 || undefined}
+            className={`absolute inset-x-0 overflow-hidden ${cardClass}`}
+            style={{ top: i * pageStep, height: A4_HEIGHT_PX * scale }}
           >
-            <span className="absolute -top-2.5 start-3 bg-white px-1.5 text-[10px] leading-4 text-gray-400">
-              {lang === "he" ? `עמוד ${i + 2}` : `Page ${i + 2}`}
-            </span>
+            <div
+              // Pinned left: in a right-to-left page an overflowing fixed
+              // width box would hang off the right edge before scaling.
+              className="absolute top-0 left-0"
+              style={{
+                width: A4_WIDTH_PX,
+                height: A4_HEIGHT_PX,
+                transform: `scale(${scale})`,
+                transformOrigin: "top left",
+              }}
+            >
+              {watermarkEl}
+              <div
+                className="absolute inset-x-0 overflow-hidden"
+                style={{
+                  top: PAGE_TOP_PX,
+                  height: Math.min(page.end - page.start, PAGE_CONTENT_PX),
+                }}
+              >
+                <div
+                  dir={dir}
+                  className="absolute left-0 flex flex-col"
+                  style={{ ...sheetStyle, top: -page.start }}
+                >
+                  {renderFlow(false)}
+                </div>
+              </div>
+              <p
+                className="absolute inset-x-0 text-center text-[10px] text-gray-500"
+                style={{ bottom: PAGE_BOTTOM_PX / 2 - 6 }}
+              >
+                {lang === "he"
+                  ? `עמוד ${i + 1} מתוך ${pages.length}`
+                  : `Page ${i + 1} of ${pages.length}`}
+              </p>
+            </div>
           </div>
         ))}
-        <div
-          ref={flowRef}
-          className="flex flex-1 flex-col"
-          style={zoom === 1 ? undefined : { zoom }}
-        >
-          {invoice.sandbox && (
-            <div className="mb-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-3 text-sm font-bold tracking-wide text-amber-900">
-              {SANDBOX_DOCUMENT_MARK}
-            </div>
-          )}
-          <Renderer config={config} invoice={invoice} />
-          {invoice.issuedWithoutAllocation && (
-            <div className="mt-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-              <p className="font-bold">{noAllocationNotice(invoice.language)}</p>
-              <p className="mt-1 text-xs">{noAllocationReason(invoice.language)}</p>
-            </div>
-          )}
-          {invoice.reverseCharge && (
-            <div className="mt-4 rounded-md border-2 border-gray-800 px-4 py-2.5 text-sm font-bold text-gray-900">
-              {reverseChargeCaption(invoice.language)}
-            </div>
-          )}
-          <SignatureFooter
-            labels={labels}
-            signature={signature}
-            invoiceDate={invoice.invoiceDate}
-            size={footerSize}
-            footerRef={footerRef}
-          />
-        </div>
-      </div>
     </div>
   );
 }
