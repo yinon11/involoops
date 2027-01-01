@@ -43,7 +43,8 @@ export async function renderHtmlToPdf(
     const page = await browser.newPage();
     await guardPdfPage(page);
     await page.emulateMediaType("print");
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.setContent(html, { waitUntil: "load" });
+    await page.waitForNetworkIdle();
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,

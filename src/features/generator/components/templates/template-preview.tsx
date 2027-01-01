@@ -22,6 +22,11 @@ import { BoldTemplate } from "./renderers/bold-template";
 import { CompactTemplate } from "./renderers/compact-template";
 import { SANDBOX_DOCUMENT_MARK } from "@/lib/shaam/sandbox";
 import {
+  mmToCssPx,
+  pdfContentHeightMm,
+  pdfMarginCss,
+} from "@/lib/pdf/page-box";
+import {
   documentWatermarkLabel,
   type DocumentWatermark,
 } from "@/lib/documents/document-watermark";
@@ -97,7 +102,7 @@ function mockSignedAt(invoiceDate: string | undefined): string {
 }
 
 /** Finder-pattern square so the mock occupies the same box as the real QR. */
-function MockQrMark() {
+function MockQrMark({ className }: { className: string }) {
   const finder = (x: number, y: number) => (
     <g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
       <rect width="7" height="7" fill="#111827" />
@@ -109,7 +114,7 @@ function MockQrMark() {
     <svg
       viewBox="0 0 25 25"
       aria-hidden
-      className="h-24 w-24 shrink-0 rounded border border-gray-200 bg-white p-1"
+      className={`${className} shrink-0 rounded border border-gray-200 bg-white`}
     >
       {finder(0, 0)}
       {finder(18, 0)}
@@ -123,11 +128,22 @@ function MockQrMark() {
   );
 }
 
+/**
+ * Footer sizes, the same steps the PDF takes (`SIGNATURE_FOOTER_CSS` in
+ * `render-invoice-html.ts`) when the full footer would be alone on the
+ * last page.
+ */
+type FooterSize = "full" | "compact" | "compact-2";
+
 function SignatureFooter({
   labels,
   signature,
   invoiceDate,
+  size = "full",
+  footerRef,
 }: {
+  size?: FooterSize;
+  footerRef?: React.Ref<HTMLDivElement>;
   labels: {
     signedBy: string;
     signedAt: string;
@@ -148,22 +164,55 @@ function SignatureFooter({
     : `${MOCK_HASH}…`;
   const verifyUrl = signature?.verifyUrl ?? MOCK_VERIFY_URL;
 
+  const compact = size !== "full";
+  const joined = size === "compact-2";
+  const qrClass = compact
+    ? joined
+      ? "h-16 w-16 p-0.5"
+      : "h-[76px] w-[76px] p-[3px]"
+    : "h-24 w-24 p-1";
+  const keyIdLine = (
+    <>
+      {labels.keyId}: <span className="font-mono break-all">{keyId}</span>
+    </>
+  );
+  const hashLine = (
+    <>
+      {labels.hash}: <span className="font-mono break-all">{hash}</span>
+    </>
+  );
+
   return (
-    <div className="mt-auto pt-12">
-      <div className="flex flex-wrap items-start justify-between gap-6 border-t border-gray-200 pt-4 text-[11px] text-gray-700">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="font-semibold">{labels.signedBy}</p>
+    <div
+      ref={footerRef}
+      className={`mt-auto ${compact ? (joined ? "pt-1.5" : "pt-3.5") : "pt-12"}`}
+    >
+      <div
+        className={`flex flex-wrap items-start justify-between border-t border-gray-200 text-gray-700 ${
+          compact
+            ? `gap-4 text-[10px] ${joined ? "pt-1.5 leading-[1.3]" : "pt-2 leading-[1.35]"}`
+            : "gap-6 pt-4 text-[11px]"
+        }`}
+      >
+        <div
+          className={`min-w-0 flex-1 ${compact ? "space-y-px" : "space-y-0.5"}`}
+        >
+          <p className="text-[11px] font-semibold">{labels.signedBy}</p>
           <p>
             {labels.signedAt}:{" "}
             <span className="font-mono break-all">{signedAt}</span>
           </p>
-          <p>
-            {labels.keyId}: <span className="font-mono break-all">{keyId}</span>
-          </p>
-          <p>
-            {labels.hash}: <span className="font-mono break-all">{hash}</span>
-          </p>
-          <p className="pt-1.5">
+          {joined ? (
+            <p>
+              {keyIdLine} · {hashLine}
+            </p>
+          ) : (
+            <>
+              <p>{keyIdLine}</p>
+              <p>{hashLine}</p>
+            </>
+          )}
+          <p className={compact ? "pt-0.5" : "pt-1.5"}>
             {labels.verifyCta}:{" "}
             {signature ? (
               <a
@@ -184,10 +233,10 @@ function SignatureFooter({
           <img
             src={signature.qrDataUrl}
             alt={labels.qrAlt}
-            className="h-24 w-24 shrink-0 rounded border border-gray-200 bg-white p-1"
+            className={`${qrClass} shrink-0 rounded border border-gray-200 bg-white`}
           />
         ) : (
-          <MockQrMark />
+          <MockQrMark className={qrClass} />
         )}
       </div>
     </div>
@@ -256,6 +305,113 @@ function useA4Fit() {
   return { frameRef, sheetRef, scale, sheetHeight };
 }
 
+/**
+ * The steps the PDF tries, in order, when the full signature footer would
+ * be the only thing on the last page (`SIGNATURE_FIT_STEPS` in
+ * `src/lib/pdf/generate-pdf.ts`): smaller footer, then the whole
+ * document zoomed out a little.
+ */
+const FIT_STEPS: ReadonlyArray<{ footer: FooterSize; zoom: number }> = [
+  { footer: "full", zoom: 1 },
+  { footer: "compact", zoom: 1 },
+  { footer: "compact-2", zoom: 1 },
+  { footer: "compact-2", zoom: 0.95 },
+  { footer: "compact-2", zoom: 0.9 },
+];
+
+/** Height of the printable area of one PDF page, in CSS px. */
+const PAGE_CONTENT_PX = mmToCssPx(pdfContentHeightMm());
+const PAGE_TOP_PX = mmToCssPx(parseFloat(pdfMarginCss("top")));
+
+/**
+ * Show where the PDF's pages end, and shrink the footer the way the PDF
+ * does when it alone would spill onto a new page.
+ *
+ * The sheet is one continuous flow, so page ends are estimated: every
+ * printable page height, moved up to the top of a table row that would
+ * straddle it (the PDF never splits a row). Close to the PDF, not exact.
+ *
+ * `step` indexes `FIT_STEPS`; -1 means no step fitted and the footer
+ * stays full size on its own page, as in the PDF. It is keyed to the
+ * content, so editing the document starts again from full size.
+ */
+function usePreviewPages(
+  layoutKey: string,
+  sheetRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const footerRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState({ key: layoutKey, step: 0 });
+  const step = fit.key === layoutKey ? fit.step : 0;
+  const [breaks, setBreaks] = useState<number[]>([]);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    const flow = flowRef.current;
+    const footer = footerRef.current;
+    if (!sheet || !flow || !footer) return;
+
+    const measure = () => {
+      const box = sheet.getBoundingClientRect();
+      // The sheet is drawn scaled; measure in its own (unscaled) px.
+      const k = sheet.offsetHeight > 0 ? box.height / sheet.offsetHeight : 1;
+      if (k <= 0) return;
+      const local = (y: number) => (y - box.top) / k;
+
+      let contentEnd = PAGE_TOP_PX;
+      for (const child of Array.from(flow.children)) {
+        if (child === footer) continue;
+        contentEnd = Math.max(
+          contentEnd,
+          local(child.getBoundingClientRect().bottom),
+        );
+      }
+      const footerHeight = footer.getBoundingClientRect().height / k;
+      const pagesFor = (end: number) =>
+        Math.max(1, Math.ceil((end - PAGE_TOP_PX - 1) / PAGE_CONTENT_PX));
+      const contentPages = pagesFor(contentEnd);
+      const pages = pagesFor(contentEnd + footerHeight);
+
+      if (pages > contentPages && step >= 0) {
+        const next = step + 1 < FIT_STEPS.length ? step + 1 : -1;
+        setFit({ key: layoutKey, step: next });
+        return;
+      }
+
+      const rows = Array.from(flow.querySelectorAll("tr")).map((tr) => {
+        const r = tr.getBoundingClientRect();
+        return { top: local(r.top), bottom: local(r.bottom) };
+      });
+      const next: number[] = [];
+      for (let i = 1; i < pages; i++) {
+        const line = PAGE_TOP_PX + i * PAGE_CONTENT_PX;
+        const straddling = rows.find((r) => r.top < line && r.bottom > line);
+        next.push(straddling ? straddling.top : line);
+      }
+      setBreaks((prev) =>
+        prev.length === next.length &&
+        prev.every((v, i) => Math.abs(v - next[i]) < 0.5)
+          ? prev
+          : next,
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(flow);
+    return () => observer.disconnect();
+  }, [layoutKey, step, sheetRef]);
+
+  const current = step >= 0 ? FIT_STEPS[step] : FIT_STEPS[0];
+  return {
+    flowRef,
+    footerRef,
+    footerSize: current.footer,
+    zoom: current.zoom,
+    breaks,
+  };
+}
+
 const RENDERERS: Record<
   TemplateDesignId,
   (props: TemplateRendererProps) => React.ReactElement
@@ -276,6 +432,15 @@ export function TemplatePreview({
 }: TemplatePreviewProps) {
   const Renderer = RENDERERS[coerceDesignId(config.designId)];
   const { frameRef, sheetRef, scale, sheetHeight } = useA4Fit();
+  const layoutKey = JSON.stringify([
+    config,
+    invoice,
+    signature?.verifyUrl ?? null,
+  ]);
+  const { flowRef, footerRef, footerSize, zoom, breaks } = usePreviewPages(
+    layoutKey,
+    sheetRef,
+  );
   const lang = invoice.language === "he" ? "he" : "en";
   const dir = lang === "he" ? "rtl" : "ltr";
   const labels =
@@ -306,10 +471,13 @@ export function TemplatePreview({
       <div
         ref={sheetRef}
         dir={dir}
-        className="absolute top-0 left-0 flex flex-col p-8"
+        className="absolute top-0 left-0 flex flex-col"
         style={{
           width: A4_WIDTH_PX,
           minHeight: A4_HEIGHT_PX,
+          // The PDF's own page margins, so the preview runs out of room
+          // where the printed page does.
+          padding: `${pdfMarginCss("top")} ${pdfMarginCss("right")} ${pdfMarginCss("bottom")} ${pdfMarginCss("left")}`,
           transform: `scale(${scale})`,
           transformOrigin: "top left",
         }}
@@ -321,28 +489,48 @@ export function TemplatePreview({
             fontId={config.fontId}
           />
         )}
-        {invoice.sandbox && (
-          <div className="mb-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-3 text-sm font-bold tracking-wide text-amber-900">
-            {SANDBOX_DOCUMENT_MARK}
+        {breaks.map((top, i) => (
+          <div
+            key={i}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-gray-300"
+            style={{ top }}
+          >
+            <span className="absolute -top-2.5 start-3 bg-white px-1.5 text-[10px] leading-4 text-gray-400">
+              {lang === "he" ? `עמוד ${i + 2}` : `Page ${i + 2}`}
+            </span>
           </div>
-        )}
-        <Renderer config={config} invoice={invoice} />
-        {invoice.issuedWithoutAllocation && (
-          <div className="mt-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-            <p className="font-bold">{noAllocationNotice(invoice.language)}</p>
-            <p className="mt-1 text-xs">{noAllocationReason(invoice.language)}</p>
-          </div>
-        )}
-        {invoice.reverseCharge && (
-          <div className="mt-4 rounded-md border-2 border-gray-800 px-4 py-2.5 text-sm font-bold text-gray-900">
-            {reverseChargeCaption(invoice.language)}
-          </div>
-        )}
-        <SignatureFooter
-          labels={labels}
-          signature={signature}
-          invoiceDate={invoice.invoiceDate}
-        />
+        ))}
+        <div
+          ref={flowRef}
+          className="flex flex-1 flex-col"
+          style={zoom === 1 ? undefined : { zoom }}
+        >
+          {invoice.sandbox && (
+            <div className="mb-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-3 text-sm font-bold tracking-wide text-amber-900">
+              {SANDBOX_DOCUMENT_MARK}
+            </div>
+          )}
+          <Renderer config={config} invoice={invoice} />
+          {invoice.issuedWithoutAllocation && (
+            <div className="mt-4 rounded-md border-2 border-amber-700 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+              <p className="font-bold">{noAllocationNotice(invoice.language)}</p>
+              <p className="mt-1 text-xs">{noAllocationReason(invoice.language)}</p>
+            </div>
+          )}
+          {invoice.reverseCharge && (
+            <div className="mt-4 rounded-md border-2 border-gray-800 px-4 py-2.5 text-sm font-bold text-gray-900">
+              {reverseChargeCaption(invoice.language)}
+            </div>
+          )}
+          <SignatureFooter
+            labels={labels}
+            signature={signature}
+            invoiceDate={invoice.invoiceDate}
+            size={footerSize}
+            footerRef={footerRef}
+          />
+        </div>
       </div>
     </div>
   );

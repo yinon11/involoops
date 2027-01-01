@@ -4,7 +4,8 @@
  * alongside non-invoice files: payment receipts, usage detail spreadsheets,
  * letterheads, logo images, terms PDFs, etc.
  *
- * Strategy: score each attachment by filename signals and file type, then
+ * Strategy: drop files intake cannot read at all (an Apple Wallet .pkpass,
+ * a calendar .ics), then score the rest by filename signals and file type and
  * return only the single best non-ZIP candidate. ZIP files are always kept
  * because they are batch containers handled internally by processZipArchive.
  *
@@ -12,6 +13,7 @@
  */
 
 import type { AttachmentRef } from "./attachments";
+import { safeExtensionFromFilename } from "../file-validation";
 
 /** Filename substrings that strongly indicate the file IS an invoice. */
 const INVOICE_SIGNALS: string[] = [
@@ -29,11 +31,18 @@ const INVOICE_SIGNALS: string[] = [
 ];
 
 /**
+ * Filename substrings for a receipt. A receipt (קבלה) is a valid expense
+ * document on its own, and is often the only document a seller sends (event
+ * tickets, Luma, small Israeli businesses). It scores below an invoice, so
+ * when an email carries both, the invoice still wins.
+ */
+const RECEIPT_SIGNALS: string[] = ["receipt", "קבלה"];
+
+/**
  * Filename substrings that indicate the file is NOT the primary invoice
- * (receipt = payment confirmation, usage/detail = line-item breakdown, etc.).
+ * (usage/detail = line-item breakdown, terms, logos, etc.).
  */
 const NON_INVOICE_SIGNALS: string[] = [
-  "receipt",
   "usage",
   "detail",
   "summary",
@@ -52,11 +61,17 @@ function scoreAttachment(att: AttachmentRef): number {
   const name = att.filename.toLowerCase();
   let score = 0;
 
+  let isInvoice = false;
   for (const kw of INVOICE_SIGNALS) {
     if (name.includes(kw)) {
       score += 10;
+      isInvoice = true;
       break;
     }
+  }
+
+  if (!isInvoice && RECEIPT_SIGNALS.some((kw) => name.includes(kw))) {
+    score += 5;
   }
 
   for (const kw of NON_INVOICE_SIGNALS) {
@@ -85,6 +100,10 @@ function scoreAttachment(att: AttachmentRef): number {
  * be processed as invoices.
  *
  * - 0 or 1 attachment → returned as-is.
+ * - Files with an extension intake does not accept are dropped first, so a
+ *   ticket or calendar invite can never win over the PDF next to it. If
+ *   nothing readable is left, the list is returned unchanged so the caller
+ *   still reports why each file was refused.
  * - Multiple attachments → the highest-scoring non-ZIP wins; all others are
  *   silently skipped and logged. ZIP files are always forwarded alongside the
  *   winner because their contents are evaluated later by processZipArchive.
@@ -92,8 +111,20 @@ function scoreAttachment(att: AttachmentRef): number {
  * The returned array is always non-empty when the input is non-empty.
  */
 export function pickInvoiceAttachments(
-  attachments: AttachmentRef[],
+  all: AttachmentRef[],
 ): AttachmentRef[] {
+  if (all.length <= 1) return all;
+
+  const attachments = all.filter((a) => safeExtensionFromFilename(a.filename));
+  if (attachments.length === 0) return all;
+  if (attachments.length < all.length) {
+    const skipped = all
+      .filter((a) => !attachments.includes(a))
+      .map((a) => `"${a.filename}"`);
+    console.log(
+      `[gmail.intake] multi-attachment: ignoring unsupported ${skipped.join(", ")}`,
+    );
+  }
   if (attachments.length <= 1) return attachments;
 
   const isZip = (a: AttachmentRef) => /\.zip$/i.test(a.filename);

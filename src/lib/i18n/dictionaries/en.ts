@@ -3703,6 +3703,8 @@ export const en = {
         invalid_number: "Enter a whole number from 1 to 9,999,999.",
         already_issued:
           "A document was already issued in this series, so its numbering can no longer change.",
+        below_previous_year:
+          "Numbering continues from last year. Enter a number above the last one you issued.",
       },
     },
     withholdingCertificate: {

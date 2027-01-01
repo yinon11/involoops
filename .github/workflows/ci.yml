@@ -65,6 +65,10 @@ jobs:
       - name: Product unit tests
         run: npm run test:products
 
+      # Which attachment of a forwarded email intake reads as the invoice.
+      - name: Gmail intake attachment choice
+        run: npm run test:gmail-intake
+
   # The verify harnesses. The reconciliation one is the reason this job
   # exists: it checks a SQL predicate, which is exactly the kind of thing
   # that keeps composing cleanly while matching the wrong rows.

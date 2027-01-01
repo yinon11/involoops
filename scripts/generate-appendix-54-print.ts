@@ -46,7 +46,8 @@ async function main() {
   });
   try {
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.setContent(html, { waitUntil: "load" });
+    await page.waitForNetworkIdle();
     await page.pdf({
       path: pdfPath,
       format: "A4",

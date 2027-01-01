@@ -3425,6 +3425,8 @@ export const he: Dictionary = {
         invalid_number: "הזינו מספר שלם בין 1 ל-9,999,999.",
         already_issued:
           "כבר הופק מסמך בסדרה הזו, ולכן אי אפשר לשנות את המספור שלה.",
+        below_previous_year:
+          "המספור ממשיך מהשנה הקודמת. הזינו מספר גבוה מהמספר האחרון שהופק.",
       },
     },
     withholdingCertificate: {

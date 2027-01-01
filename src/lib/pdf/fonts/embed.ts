@@ -10,8 +10,8 @@ import {
  * into the PDF's HTML as a base64 `data:` URI.
  *
  * Why not a `<link>` to Google Fonts, which is what this used to be:
- * the PDF pipeline calls `page.setContent(html, { waitUntil:
- * "networkidle0" })`, so every invoice blocked on a third-party request.
+ * the PDF pipeline waits for the network to go idle
+ * (`page.waitForNetworkIdle()`), so every invoice blocked on a third-party request.
  * A slow CDN made the user wait; a failed one fell back silently, and the
  * container installs only `fonts-noto fonts-noto-cjk fonts-freefont-ttf`
  * (see Dockerfile) — no Heebo — so the document would print in the wrong

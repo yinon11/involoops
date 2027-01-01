@@ -11,12 +11,13 @@
     "db:seed-company": "npx tsx scripts/seed-company-users.ts",
     "oauth:gen-jwks": "tsx src/lib/oauth/gen-jwks.ts",
     "test:email-limits": "node --import tsx --test src/lib/email/send-limits.test.ts src/lib/email/sender-country.test.ts src/lib/email/disposable.test.ts src/lib/email/intake-reply-policy.test.ts src/lib/email/sns-verify.test.ts src/lib/http/client-ip.test.ts src/lib/outbound/invoice-email-template-rules.test.ts",
+    "test:gmail-intake": "node --import tsx --test src/lib/gmail/pick-invoice-attachment.test.ts",
     "test:oauth-jwks": "node --test src/lib/oauth/jwks.test.ts",
     "test:products": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/lib/products/products.test.ts",
     "test:customer-import": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/lib/customers/import/import.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.82.0",
+    "@anthropic-ai/sdk": "^0.91.1",
     "@auth/drizzle-adapter": "^1.11.3",
     "@aws-sdk/client-s3": "^3.1024.0",
     "@aws-sdk/client-sesv2": "^3.1024.0",
@@ -64,7 +65,7 @@
     "otplib": "^13.4.0",
     "pdf-lib": "^1.17.1",
     "postgres": "^3.4.9",
-    "puppeteer": "^24.41.0",
+    "puppeteer": "^26.3.0",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -81,7 +82,7 @@
     "unpdf": "^1.4.0",
     "uuid": "^13.0.0",
     "vanilla-cookieconsent": "^3.1.0",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -101,6 +102,18 @@
     "typescript": "^5"
   },
   "overrides": {
-    "eslint-plugin-react-hooks": "7.0.1"
+    "eslint-plugin-react-hooks": "7.0.1",
+    "pdfkit": {
+      "crypto-js": "^4.2.0"
+    },
+    "gaxios": {
+      "uuid": "^11.1.1"
+    },
+    "googleapis-common": {
+      "uuid": "^11.1.1"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

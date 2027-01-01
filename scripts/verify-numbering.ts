@@ -70,13 +70,45 @@ async function allocate(
   documentType: string,
   taxYear: number,
 ): Promise<number> {
+  // Mirrors allocateDocumentNumberTx (document-number-actions.ts): this
+  // year's live max, or — while the year is empty — the highest number of
+  // any earlier year, so numbering continues across tax years.
   const rows = await tx<{ current_number: string | number }[]>`
+    WITH live_max AS (
+      SELECT COALESCE(MAX(sequence_number), 0) AS max_seq
+      FROM outbound_invoices
+      WHERE business_entity_id = ${businessEntityId}
+        AND document_type      = ${documentType}
+        AND tax_year           = ${taxYear}
+    ),
+    prior_max AS (
+      SELECT GREATEST(
+        COALESCE((SELECT MAX(sequence_number) FROM outbound_invoices
+                   WHERE business_entity_id = ${businessEntityId}
+                     AND document_type = ${documentType}
+                     AND tax_year < ${taxYear}), 0),
+        COALESCE((SELECT MAX(current_number) FROM document_number_sequences
+                   WHERE business_entity_id = ${businessEntityId}
+                     AND document_type = ${documentType}
+                     AND tax_year < ${taxYear}), 0)
+      ) AS max_seq
+    ),
+    floor AS (
+      SELECT CASE
+        WHEN (SELECT max_seq FROM live_max) > 0 THEN (SELECT max_seq FROM live_max)
+        ELSE (SELECT max_seq FROM prior_max)
+      END AS max_seq
+    )
     INSERT INTO document_number_sequences
       (business_entity_id, user_id, document_type, tax_year, current_number, updated_at)
-    VALUES (${businessEntityId}, ${userId}, ${documentType}, ${taxYear}, 1, NOW())
+    VALUES (${businessEntityId}, ${userId}, ${documentType}, ${taxYear},
+            (SELECT max_seq FROM floor) + 1, NOW())
     ON CONFLICT (business_entity_id, document_type, tax_year)
     DO UPDATE SET
-      current_number = document_number_sequences.current_number + 1,
+      current_number = GREATEST(
+        document_number_sequences.current_number,
+        (SELECT max_seq FROM floor)
+      ) + 1,
       updated_at = NOW()
     RETURNING current_number
   `;
@@ -203,7 +235,8 @@ async function scenarioTypeSeparation() {
 // --- Scenario 5: year rollover ---------------------------------------------
 
 async function scenarioYearRollover() {
-  const name = "5. year rollover — fresh year starts at 1 regardless of prior";
+  const name =
+    "5. year rollover — a new year continues from the previous year's last number";
   const f = await mkFixture("years");
   try {
     for (let i = 0; i < 5; i++) {
@@ -214,7 +247,22 @@ async function scenarioYearRollover() {
     const seq2027 = await sql.begin(async (tx) =>
       allocate(tx, f.businessEntityId, f.userId, "TAX_INVOICE", 2027),
     );
-    record(name, seq2027 === 1, `2027 first seq=${seq2027}`);
+    const seq2027b = await sql.begin(async (tx) =>
+      allocate(tx, f.businessEntityId, f.userId, "TAX_INVOICE", 2027),
+    );
+    // A year with no documents in between still continues.
+    const seq2029 = await sql.begin(async (tx) =>
+      allocate(tx, f.businessEntityId, f.userId, "TAX_INVOICE", 2029),
+    );
+    // Another type has its own count and starts at 1.
+    const receipt2027 = await sql.begin(async (tx) =>
+      allocate(tx, f.businessEntityId, f.userId, "RECEIPT", 2027),
+    );
+    record(
+      name,
+      seq2027 === 6 && seq2027b === 7 && seq2029 === 8 && receipt2027 === 1,
+      `2027=${seq2027},${seq2027b} 2029=${seq2029} receipt2027=${receipt2027}`,
+    );
   } finally {
     await cleanup(f);
   }

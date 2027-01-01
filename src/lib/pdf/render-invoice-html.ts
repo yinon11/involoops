@@ -329,24 +329,61 @@ function renderSignatureFooter(
     .toISOString()
     .replace("T", " ")
     .slice(0, 19);
-  // Same size as before (11px type, 96px QR). The 48px padding is the
-  // original gap above the rule. `#invoice-signature { margin-top: auto }`
-  // only adds the extra space that pins this block to the page bottom.
+  // Full size: 11px type, 96px QR, 48px gap above the rule
+  // (`#invoice-signature` padding). `margin-top: auto` only adds the extra
+  // space that pins this block to the page bottom. When the full block
+  // would sit alone on an extra last page, `generate-pdf.ts` sets
+  // `data-compact` on it (rules in `SIGNATURE_FOOTER_CSS`).
   return `
     <div id="invoice-signature">
-      <div style="border-top:1px solid #e5e7eb;padding-top:16px;display:flex;align-items:flex-start;justify-content:space-between;gap:24px;font-size:11px;color:#374151">
-        <div>
-          <p style="margin:0;font-weight:600">${t.signedBy}</p>
-          <p style="margin:4px 0 0">${t.signedAt}: <span style="font-family:monospace">${stamp} UTC</span></p>
-          <p style="margin:2px 0 0">${t.keyId}: <span style="font-family:monospace">${esc(signature.keyId)}</span></p>
-          <p style="margin:2px 0 0">${t.hash}: <span style="font-family:monospace">${esc(signature.canonicalJsonHashShort)}…</span></p>
-          <p style="margin:6px 0 0">${t.verifyCta}: <span style="font-family:monospace">${esc(signature.verifyUrl)}</span></p>
+      <div class="sig-row">
+        <div class="sig-text">
+          <p class="sig-title">${t.signedBy}</p>
+          <p class="sig-line sig-first">${t.signedAt}: <span class="sig-mono">${stamp} UTC</span></p>
+          <p class="sig-line sig-joinable">${t.keyId}: <span class="sig-mono">${esc(signature.keyId)}</span></p>
+          <p class="sig-line sig-joinable sig-joined">${t.hash}: <span class="sig-mono">${esc(signature.canonicalJsonHashShort)}…</span></p>
+          <p class="sig-line sig-verify">${t.verifyCta}: <span class="sig-mono">${esc(signature.verifyUrl)}</span></p>
         </div>
-        <img src="${signature.qrDataUrl}" alt="verification QR code" style="width:96px;height:96px;border:1px solid #e5e7eb;border-radius:4px;background:#fff;padding:4px" />
+        <img class="sig-qr" src="${signature.qrDataUrl}" alt="verification QR code" />
       </div>
     </div>
   `;
 }
+
+/**
+ * The signature footer at full size, and two compact steps the PDF
+ * renderer tries, in order, when the full block would be the only thing
+ * on the document's last page. The "מסמך ממוחשב" line (18ב) stays 11px bold at every
+ * step, and the QR never goes below 64px (about 17mm printed).
+ */
+const SIGNATURE_FOOTER_CSS = `
+    #invoice-signature { margin-top: auto; padding-top: 48px; }
+    #invoice-signature .sig-row {
+      border-top: 1px solid #e5e7eb; padding-top: 16px;
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 24px; font-size: 11px; color: #374151;
+    }
+    #invoice-signature p { margin: 2px 0 0; }
+    #invoice-signature .sig-title { margin: 0; font-weight: 600; font-size: 11px; }
+    #invoice-signature .sig-first { margin-top: 4px; }
+    #invoice-signature .sig-verify { margin-top: 6px; }
+    #invoice-signature .sig-mono { font-family: monospace; }
+    #invoice-signature .sig-qr {
+      width: 96px; height: 96px; flex-shrink: 0; border: 1px solid #e5e7eb;
+      border-radius: 4px; background: #fff; padding: 4px;
+    }
+    #invoice-signature[data-compact] { padding-top: 14px; }
+    #invoice-signature[data-compact] .sig-row { padding-top: 8px; gap: 16px; font-size: 10px; line-height: 1.35; }
+    #invoice-signature[data-compact] p { margin-top: 1px; }
+    #invoice-signature[data-compact] .sig-title { margin-top: 0; }
+    #invoice-signature[data-compact] .sig-verify { margin-top: 3px; }
+    #invoice-signature[data-compact] .sig-qr { width: 76px; height: 76px; padding: 3px; }
+    #invoice-signature[data-compact="2"] { padding-top: 6px; }
+    #invoice-signature[data-compact="2"] .sig-row { padding-top: 6px; line-height: 1.3; }
+    #invoice-signature[data-compact="2"] .sig-joinable { display: inline; }
+    #invoice-signature[data-compact="2"] .sig-joined::before { content: " · "; }
+    #invoice-signature[data-compact="2"] .sig-verify { margin-top: 1px; }
+    #invoice-signature[data-compact="2"] .sig-qr { width: 64px; height: 64px; padding: 2px; }`;
 
 /** Same split/emphasis rules as on-screen `AllocationNumberLine`. */
 function renderAllocationLine(
@@ -954,10 +991,7 @@ export function renderInvoiceHtml(
       display: flex;
       flex-direction: column;
     }
-    #invoice-signature {
-      margin-top: auto;
-      padding-top: 48px;
-    }`,
+${SIGNATURE_FOOTER_CSS}`,
     body: `${watermark}<div id="invoice-sheet">${sandboxBanner}${creditBanner}${body}${noAllocationBlock}${reverseChargeBlock}${signatureBlock}</div>`,
   });
 }

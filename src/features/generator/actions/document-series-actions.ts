@@ -6,7 +6,8 @@
  * A business moving from another invoicing system continues its numbering
  * here instead of restarting at 1. A series is the allocator's own key,
  * (business entity, document type, tax year), so each type has its own
- * starting point and a new tax year starts at 1 as before.
+ * starting point. A new tax year continues from the previous year's last
+ * number unless a starting number is set for it.
  *
  * The start is stored as `document_number_sequences.current_number =
  * start - 1`, which the allocator already reads (`GREATEST(current,
@@ -31,6 +32,7 @@ import { PERMISSIONS } from "@/lib/rbac/permissions";
 import { appendAuditEntry } from "@/lib/audit/append";
 import { todayInIsrael } from "@/lib/datetime/today";
 import { MAX_SERIES_START } from "@/lib/documents/format-number";
+import { priorYearsMaxByType } from "@/lib/documents/prior-years-max";
 import {
   DOCUMENT_TYPES,
   isDocumentType,
@@ -41,7 +43,8 @@ export type DocumentSeriesError =
   | "unauthorized"
   | "no_entity"
   | "invalid_number"
-  | "already_issued";
+  | "already_issued"
+  | "below_previous_year";
 
 export interface DocumentSeriesRow {
   documentType: DocumentType;
@@ -94,7 +97,7 @@ export async function getDocumentSeries(): Promise<
   if ("error" in gate) return { ok: false, error: gate.error };
   const taxYear = currentTaxYear();
 
-  const [edit, counters, issued] = await Promise.all([
+  const [edit, counters, issued, prior] = await Promise.all([
     authorize({
       userId: gate.userId,
       businessEntityId: gate.entityId,
@@ -127,6 +130,7 @@ export async function getDocumentSeries(): Promise<
         ),
       )
       .groupBy(outboundInvoices.documentType),
+    priorYearsMaxByType(gate.entityId, taxYear),
   ]);
 
   const currentByType = new Map(
@@ -140,7 +144,10 @@ export async function getDocumentSeries(): Promise<
     return {
       documentType,
       nextNumber:
-        Math.max(currentByType.get(documentType) ?? 0, maxSeq ?? 0) + 1,
+        Math.max(
+          currentByType.get(documentType) ?? 0,
+          maxSeq ?? prior.get(documentType) ?? 0,
+        ) + 1,
       locked: maxSeq != null,
     };
   });
@@ -197,6 +204,11 @@ export async function setDocumentSeriesStart(input: {
        LIMIT 1
     `);
     if (used.length > 0) return "already_issued" as const;
+    // A new year continues from the last number of earlier years; a start
+    // at or below it would be ignored by the allocator, so refuse it here.
+    const priorMax =
+      (await priorYearsMaxByType(gate.entityId, taxYear)).get(documentType) ?? 0;
+    if (nextNumber <= priorMax) return "below_previous_year" as const;
     await tx.execute(sql`
       UPDATE document_number_sequences
          SET current_number = ${nextNumber - 1}, updated_at = NOW()
